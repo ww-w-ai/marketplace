@@ -41,6 +41,18 @@
       "category": "Productivity"
     },
     {
+      "name": "interior-studio",
+      "source": {
+        "source": "local",
+        "path": "./plugins/interior-studio"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
       "name": "ww-w-slide-gen",
       "source": {
         "source": "local",

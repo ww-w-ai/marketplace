@@ -28,6 +28,7 @@ codex plugin add ai-native-cowork@ww-w-ai
 | [ai-native-cowork](https://github.com/ww-w-ai/ai-native-cowork) | One collaboration harness for Claude Code and Codex: reviewed sprints, PDCA, session insights, AI-aware commits, and documentation workflows. |
 | [super-video-agent](https://github.com/ww-w-ai/super-video-agent) | Turn a PDF, essay, card news or topic into a narrated short where every frame is drawn in code. Voice first, read-out rules for any language, one-scene re-renders. Claude Code and Codex. |
 | [ww-w-slide-gen](https://github.com/ww-w-ai/ww-w-slide-gen) | Build presentations as editable HTML slides: one claim per slide, brand tokens, generated art with editable text on top, one self-contained deck.html. Claude Code and Codex. |
+| [interior-studio](https://github.com/ww-w-ai/interior-studio) | Turn a floor plan and room photos into a furnished 3D home you can walk through, then change it by talking: numbered surfaces, real product finishes, product links to furniture, one-click photoreal renders. Claude Code and Codex. |
 
 ## Releasing
 
@@ -43,4 +44,5 @@ claude plugin install devmd@ww-w-ai
 claude plugin install ai-native-cowork@ww-w-ai
 claude plugin install super-video-agent@ww-w-ai
 claude plugin install ww-w-slide-gen@ww-w-ai
+claude plugin install interior-studio@ww-w-ai
 ```
