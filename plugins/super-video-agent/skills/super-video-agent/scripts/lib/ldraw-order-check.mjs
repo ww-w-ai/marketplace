@@ -588,7 +588,7 @@ export function createModel({ libraryDir, library, placements, classes = {}, loo
       }
     if (err > PRECISION_TOL) imprecise.push({ uid: p.uid, part: p.part.id, error: Number(err.toExponential(2)) });
     // MIRRORED (EV-61): a matrix with a negative determinant places the part's mirror image. Renderers that cull back
-    // faces draw it inside out (its hollow underside shows and z-fights frame to frame: Gwanghwamun 63864 plaque tiles).
+    // faces draw it inside out (its hollow underside shows and z-fights frame to frame: part 63864 plaque tiles on a landmark model).
     // Listed, not failed; a symmetric part takes the proper rotation with the same box instead.
     const det = r[0] * (r[4] * r[8] - r[5] * r[7]) - r[1] * (r[3] * r[8] - r[5] * r[6]) + r[2] * (r[3] * r[7] - r[4] * r[6]);
     if (det < 0) mirrored.push({ uid: p.uid, part: p.part.id, det: Math.round(det * 1000) / 1000 });
@@ -658,7 +658,7 @@ export function createModel({ libraryDir, library, placements, classes = {}, loo
  * Does stud s (world {p, a}) of one placement seat in placement r? In r's own frame: the stud axis runs along one of r's
  * axes, the stud lies inside r's box with a margin, and r has walls, tubes or a face within the stud's zone.
  */
-function studInto(model, s, r) {
+export function studInto(model, s, r) {
   const inv = model.invOf(r);
   const p = apply(inv, ...s.p);
   const a = unit(applyDir(inv, ...s.a));
@@ -960,7 +960,9 @@ export function createBuild(model, { ground = model.groundY } = {}) {
       if (Math.abs((v[0] * right[0] + v[1] * right[1] + v[2] * right[2]) / z) > tx || Math.abs((v[0] * up[0] + v[1] * up[1] + v[2] * up[2]) / z) > ty) continue;
       inFrame++;
       let hit = null;
-      for (const i of members) if (pierces(model.P[i], eye, pt)) { hit = i; break; }
+      // (2026-11-29, speed only, same result): a member can be pierced only if the segment meets its box (padded 0.5 LDU), the same
+      // pre-test the placed parts get below; without it a 334-part sub-assembly cost 334 surface tests per ray (94 s per landing)
+      for (const i of members) { const B = model.P[i].box; if (!segBox(eye, pt, [B[0] - 0.5, B[1] - 0.5, B[2] - 0.5, B[3] + 0.5, B[4] + 0.5, B[5] + 0.5])) continue; if (pierces(model.P[i], eye, pt)) { hit = i; break; } }
       if (hit == null) {
         const tested = new Set();
         alongSegment(eye, pt, (q) => {
@@ -1282,7 +1284,7 @@ export function createBuild(model, { ground = model.groundY } = {}) {
   }
 
   /**
-   * STABILITY (EV-40, owner 2026-10-28: "다리가 한쪽에만 있는데 불안정하게 허공에 꽂히는 경우"): does the landing rest with
+   * STABILITY (EV-40, 2026-10-28: a leg attached on one side only, hanging unstably in the air): does the landing rest with
    * its centre of mass over what holds it against gravity? Holding contacts = seated studs with a near-vertical axis
    * between the members and placed non-member parts below them (and, for a part arriving from below, the part it hangs
    * under), each standing for its stud cell (±10 LDU); the table holds a member's whole footprint. The centre of mass
