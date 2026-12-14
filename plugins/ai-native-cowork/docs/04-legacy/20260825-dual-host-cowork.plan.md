@@ -252,7 +252,7 @@ Every mutation requires `--expected-revision`. The script reads the current docu
 
 It rejects unknown fields and phases, duplicate sprint IDs, missing dependency references, dependency cycles, illegal phase/status combinations, dependency violations, completion without a commit, stale revisions, non-ISO timestamps, absolute plan/report paths, and multiple active sprints in sequential mode.
 
-The atomic-write and declarative-transition baseline is adapted from `/Users/taehyoungkim/Documents/DEV/ww-w-ai/bkit/bkit-claude-code` commit `eec224f3911ad1484295b7837ca88fd013eb540d` (`v2.1.38-2-geec224f`), files `lib/infra/sprint/sprint-state-store.adapter.js` and `lib/pdca/state-transitions.js` (Apache-2.0). The cowork schema and transitions are intentionally smaller; provenance is recorded in `THIRD-PARTY-NOTICES.md`.
+The atomic-write and declarative-transition baseline is adapted from `bkit-claude-code` commit `eec224f3911ad1484295b7837ca88fd013eb540d` (`v2.1.38-2-geec224f`), files `lib/infra/sprint/sprint-state-store.adapter.js` and `lib/pdca/state-transitions.js` (Apache-2.0). The cowork schema and transitions are intentionally smaller; provenance is recorded in `THIRD-PARTY-NOTICES.md`.
 
 ### Schema seam
 

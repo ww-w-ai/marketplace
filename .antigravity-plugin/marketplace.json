@@ -1,0 +1,41 @@
+{
+  "name": "ww-w-ai",
+  "plugins": [
+    {
+      "name": "super-video-agent",
+      "version": "1.25.0",
+      "description": "Make and review code-driven videos with local rendering tools.",
+      "source": {
+        "url": "https://github.com/ww-w-ai/super-video-agent/releases/download/v1.25.0/super-video-agent-antigravity.zip",
+        "sha256": "2a50b076fbba56eb84c3f0073b673e5be653c68a7b6b4fa04b8511f6b6c6d3a5"
+      }
+    },
+    {
+      "name": "interior-studio",
+      "version": "1.3.0",
+      "description": "Build editable room models and interactive local 3D walkthroughs.",
+      "source": {
+        "url": "https://github.com/ww-w-ai/interior-studio/releases/download/v1.3.0/interior-studio-antigravity.zip",
+        "sha256": "7042349566ec3de21b5766746d92978eaec4ba9db25f4aac23bd46bdf3ceb31f"
+      }
+    },
+    {
+      "name": "super-token-saver",
+      "version": "3.9.7",
+      "description": "Resume existing Claude Code and Codex projects and inspect usage.",
+      "source": {
+        "url": "https://github.com/ww-w-ai/super-token-saver/releases/download/v3.9.7/super-token-saver-antigravity.zip",
+        "sha256": "2fbf8356ea9b50cf0d05a360f8c010783abf79e6f971d283ca6e4741c7c9d40f"
+      }
+    },
+    {
+      "name": "ai-native-cowork",
+      "version": "1.18.9",
+      "description": "Plan work, review projects and maintain documentation.",
+      "source": {
+        "url": "https://github.com/ww-w-ai/ai-native-cowork/releases/download/v1.18.9/ai-native-cowork-antigravity.zip",
+        "sha256": "ffdf923181d01a23235e9d69d272f254dec702884d7e50bc8ac5a0a0a17bb185"
+      }
+    }
+  ]
+}

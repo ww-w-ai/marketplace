@@ -122,3 +122,11 @@ Using Claude Code instead? See [README.md](./README.md) for the Claude Marketpla
 ## License
 
 MIT
+
+## Antigravity · 1.18.9
+
+Use portable setup paths in legacy guides and synthetic project names in report examples.
+
+Skills only. Claude-specific agents and hooks are excluded. Session analytics read supported source formats only.
+
+[Antigravity ZIP](https://github.com/ww-w-ai/ai-native-cowork/releases/download/v1.18.9/ai-native-cowork-antigravity.zip) · [Install and verify](https://github.com/ww-w-ai/marketplace#antigravity)

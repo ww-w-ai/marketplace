@@ -27,7 +27,7 @@ already does session discovery + prompt extraction, so we extend it instead of d
 
 ## 2. Where it lives
 
-- **Plugin project**: `/Users/taehyoungkim/Downloads/1d1cc/`
+- **Plugin project**: `<previous-plugin-root>/`
   - Symlinked into `~/.claude/skills/recap` and `~/.claude/skills/recap-commit`.
   - Engine: `src/` (Bun + TypeScript). Entry: `src/cli.ts`.
   - Skill prompt: `skills/recap-commit/SKILL.md`.

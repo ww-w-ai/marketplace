@@ -339,7 +339,7 @@ function dayOfWeekChart(counts: number[]): string {
 }
 
 /** Strip home directory prefix from project hash for display.
- *  macOS:  "-Users-taehyoungkim-Documents-DEV-noul" → "~/Documents-DEV-noul"
+ *  macOS:  "-Users-example-Documents-demo" → "~/Documents-demo"
  *  Linux:  "-home-username-projects-noul" → "~/projects-noul"
  *  Windows: "-C-Users-username-Documents-noul" → "~/Documents-noul"
  *  Unknown: "-foo-bar" → "foo-bar" */

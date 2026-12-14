@@ -100,3 +100,9 @@ Claude Code를 사용한다면 [README.md](./README.md)를 참고하세요.
 ## 라이선스
 
 MIT
+
+## Antigravity · 1.18.9
+
+스킬을 제공합니다. Claude 전용 에이전트와 훅은 제외합니다. 세션 분석은 기존 지원 형식에 한합니다.
+
+[Antigravity ZIP](https://github.com/ww-w-ai/ai-native-cowork/releases/download/v1.18.9/ai-native-cowork-antigravity.zip) · [Install and verify](https://github.com/ww-w-ai/marketplace#antigravity)

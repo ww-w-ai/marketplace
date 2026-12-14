@@ -308,3 +308,11 @@ secretary harness) · **ai-native-cowork** (work collaboration). Your reports ar
 them, analyze them, learn from them.*
 
 [anthropics/claude-code#19972]: https://github.com/anthropics/claude-code/issues/19972
+
+## Antigravity · 1.18.9
+
+Use portable setup paths in legacy guides and synthetic project names in report examples.
+
+Skills only. Claude-specific agents and hooks are excluded. Session analytics read supported source formats only.
+
+[Antigravity ZIP](https://github.com/ww-w-ai/ai-native-cowork/releases/download/v1.18.9/ai-native-cowork-antigravity.zip) · [Install and verify](https://github.com/ww-w-ai/marketplace#antigravity)

@@ -119,7 +119,7 @@ below; this list exists so you recognize them.
 
 9. **Engine path / `CLAUDE_PLUGIN_ROOT`.** When run as a symlinked user skill,
    `${CLAUDE_PLUGIN_ROOT}` may be unset. Use the absolute path
-   `/Users/taehyoungkim/Documents/DEV/ww-w-ai/www-cowork` (this is what `recap/SKILL.md` does),
+   `${CLAUDE_PLUGIN_ROOT}` (this is what `recap/SKILL.md` does),
    with `${CLAUDE_PLUGIN_ROOT}` as a fallback only if you confirm it is set.
 
 10. **Example test repo.** Commands below use `~/Documents/DEV/thessen-ai` as a sample project
@@ -132,7 +132,7 @@ below; this list exists so you recognize them.
     This accidentally worked because the plugin was always used while developing itself. When we
     add the new `commit-log` call (Step 4.5) with `--path "$PWD"` (correct cwd), the **two
     engine calls in the same skill would scan DIFFERENT projects**. → Fix Step 1 too: change it
-    to `ENGINE=/Users/taehyoungkim/Documents/DEV/ww-w-ai/www-cowork/src/cli.ts` then
+    to `ENGINE=${CLAUDE_PLUGIN_ROOT}/src/cli.ts` then
     `bun run "$ENGINE" recap-commit --path "$PWD"` (no `cd`). **This requires also adding
     `--path` support to the existing `recap-commit` case in cli.ts** (Task 3, Step 2b). Without
     this fix, forward mode would use the plugin's last commit time for the recap message but the
@@ -159,7 +159,7 @@ below; this list exists so you recognize them.
     Read + Write (read entire file, append row, write back). Either add `Edit` to allowedTools
     in Task 5, or document that the LLM should use the Read→append→Write pattern.
 
-15. **Spec §2 says the old path `/Users/taehyoungkim/Downloads/1d1cc/`** — the repo was moved
+15. **Spec §2 says the old path `<previous-plugin-root>/`** — the repo was moved
     to `~/Documents/DEV/ww-w-ai/www-cowork` on 2026-05-27. The spec is now **stale on this
     point only** (all logic/design decisions are still correct). Trust this plan's paths over
     the spec's §2 path.
@@ -842,7 +842,7 @@ runs git and session scan in the plugin dir, not the user's repo. Replace it wit
 ## Step 1: Run the Engine
 
 ```bash
-ENGINE=/Users/taehyoungkim/Documents/DEV/ww-w-ai/www-cowork/src/cli.ts
+ENGINE=${CLAUDE_PLUGIN_ROOT}/src/cli.ts
 bun run "$ENGINE" recap-commit --path "$PWD"
 ```
 
@@ -877,7 +877,7 @@ plugin dir** — the engine must see the user's repo as the project. Run the eng
 absolute path from the user's repo, and pass `--path "$PWD"` (Gotcha #1):
 
 ```bash
-ENGINE=/Users/taehyoungkim/Documents/DEV/ww-w-ai/www-cowork/src/cli.ts
+ENGINE=${CLAUDE_PLUGIN_ROOT}/src/cli.ts
 bun run "$ENGINE" commit-log --path "$PWD"
 ```
 
@@ -915,7 +915,7 @@ to its commit via the commit that adds it).
 Triggered when the user asks to backfill / document existing commits.
 
 Use the absolute engine path and `--path "$PWD"` here too (Gotcha #1, #9):
-`ENGINE=/Users/taehyoungkim/Documents/DEV/ww-w-ai/www-cowork/src/cli.ts`.
+`ENGINE=${CLAUDE_PLUGIN_ROOT}/src/cli.ts`.
 
 1. List commits: `git log --format='%H %cI %s' --no-merges`.
 2. Read existing `docs/commit-log/` filenames; parse their `YYYYMMDD-HHMMSS` prefixes →

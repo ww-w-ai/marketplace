@@ -36,3 +36,13 @@ Claude Code can already show the new version while Codex, the tag and the Releas
 | Test audio dropped from the Codex copy by `*.wav` in its `.gitignore` | 1.11.0–1.22.0 | sync force-adds; check: Codex copy matches |
 | Never published to the marketplace | 1.9.0 (folded into 1.10.0) | check: marketplace version |
 | Local Codex install left old | 1.23.0 | check `--local` |
+
+## Antigravity packages
+
+Use adjacent clean checkouts named after the four catalog plugins at the release tags.
+Keep each source's packaging/antigravity/plugin.json version aligned with its plugin metadata.
+Build with `python3 /absolute/path/to/marketplace/scripts/antigravity.py /absolute/path/to/checkouts /absolute/path/to/output`.
+Upload the resulting ZIPs to the corresponding GitHub releases. Preserve an existing release
+asset and digest if its version is unchanged. Copy the resulting marketplace.json into
+.antigravity-plugin/ and run `agy plugin validate --strict /absolute/path/to/marketplace/.antigravity-plugin/marketplace.json`
+to check the actual hosted artifacts. Ship the verified catalog with the other marketplaces.

@@ -1,3 +1,7 @@
+## 3.9.7
+
+Replace session-derived examples with synthetic fixtures and portable paths. Preserve the single-process startup hook already shipped in the marketplace. Antigravity can use the portable subset of session tools.
+
 # Changelog
 
 All notable changes to this project will be documented in this file.
