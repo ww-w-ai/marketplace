@@ -3,11 +3,11 @@
   "plugins": [
     {
       "name": "super-video-agent",
-      "version": "1.25.2",
+      "version": "1.25.3",
       "description": "Make and review code-driven videos with local rendering tools.",
       "source": {
-        "url": "https://github.com/ww-w-ai/super-video-agent/releases/download/v1.25.2/super-video-agent-antigravity.zip",
-        "sha256": "a471c6fcf43d16204158b6f88ff340fd17b24925a8709ff45a3fe67c516954e0"
+        "url": "https://github.com/ww-w-ai/super-video-agent/releases/download/v1.25.3/super-video-agent-antigravity.zip",
+        "sha256": "17d3ae51d234567a300c0894395f2f354efc73c6af43bdeb6ae568a0075941c6"
       }
     },
     {
