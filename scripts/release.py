@@ -16,8 +16,14 @@ from pathlib import Path
 
 MARKET = Path(__file__).resolve().parent.parent
 MARKET_JSON = ".claude-plugin/marketplace.json"
-# Top-level paths of a source repository that are shipped in the Codex copy.
-SHIPPED_DIRS = (".claude-plugin", ".codex-plugin", "skills")
+# Top-level names of a source repository that stay out of the Codex copy; every other file is shipped. A file is
+# never left out in silence: a copy that missed new files under hooks/ and scripts/ passed the check once.
+LEFT_OUT = {".github", "packaging"}
+LEFT_OUT_OF = {
+    "interior-studio": {".gitignore"},
+    "super-video-agent": {"SVA-CODE-FOLLOWUPS.md"},
+    "ww-w-slide-gen": {"AGENTS.md", "CLAUDE.md"},
+}
 VERSION_FILES = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json")
 
 failures = []
@@ -59,11 +65,13 @@ def market_version(plugin, blob):
 
 
 def expected_files(repo, ref, plugin):
-    """Source files the Codex copy must hold: shipped dirs, plus any other file the copy already has."""
+    """Source files the Codex copy must hold: all but those left out by name, which stay when the copy has them.
+    Second, the files of the copy that the source dropped."""
     source = tree(repo, ref)
     prefix = f"plugins/{plugin}/"
     copied = {f[len(prefix):] for f in tree(MARKET, "origin/main", prefix)}
-    wanted = {f for f in source if f.split("/")[0] in SHIPPED_DIRS} | (copied & source)
+    left_out = LEFT_OUT | LEFT_OUT_OF.get(plugin, set())
+    wanted = {f for f in source if f.split("/")[0] not in left_out} | (copied & source)
     return wanted, copied - source
 
 
