@@ -100,14 +100,11 @@ check("second append exits 0", r.code === 0, r.err);
 check("compact summary dropped (record-level flag)", !r.out.includes("COMPACT_SUMMARY_BODY"));
 check("boundary rendered as a marker", r.out.includes("[auto-compact boundary]"));
 check("newest segment (2) verbatim", r.out.includes("reply two, short") && /^### ▶ segment 2 — /m.test(r.out));
-check("older segment (1) present and folded", /^### ▶ segment 1 — /m.test(r.out) && r.out.includes("read L{n} for the rest"));
+check("older segment (1) present and folded: its teammate message keeps 600 characters", /^### ▶ segment 1 — /m.test(r.out) && /\.\.\[\+\d+ chars, read L\d+\]/.test(r.out));
 check("folded segment keeps the human turn whole", r.out.includes("keep going until morning"));
-check("folded reply no longer carries its full 600 chars", !r.out.includes("x".repeat(600)));
-// reply fold = over 200 -> head 100 + marker + tail 100 (610 chars: "reply one " + 600 x => head keeps 90 x, tail keeps 100 x, 410 omitted)
-check("folded reply is head 100 + marker + tail 100", r.out.includes("reply one " + "x".repeat(90) + " …[+410 chars, read L{n} for the rest] " + "x".repeat(100) + "\n"));
-// user fold = over 500 -> head 300 + marker + tail 200
+check("a reply of an older segment is whole", r.out.includes("reply one " + "x".repeat(600) + "\n"));
 const longHuman = "LONGHUMAN_HEAD " + "h".repeat(300) + " " + "m".repeat(600) + " " + "t".repeat(190) + " LONGHUMAN_TAIL";
-check("long human turn folded: head 300 + marker + tail 200", r.out.includes(longHuman.slice(0, 300) + ` …[+${longHuman.length - 500} chars, read L{n} for the rest] ` + longHuman.slice(-200)) && !r.out.includes("m".repeat(600)));
+check("a long human turn of an older segment is whole", r.out.includes(longHuman + "\n"));
 check("sections newest first: segment 2 under section 1, segment 1 under section 2",
   r.out.indexOf("## 1. This session: newest segment") < r.out.indexOf("### ▶ segment 2") &&
   r.out.indexOf("### ▶ segment 2") < r.out.indexOf("## 2. This session: earlier segments") &&
@@ -160,7 +157,7 @@ const named = [user(`continue the work of session ${SID2} and ${SID4}`), assista
 write([...seg1, boundary(), summary, ...seg2, boundary(), ...big, boundary(), ...named]);
 r = run(["--append"]);
 check("named earlier session (full id) included", r.out.includes("EARLIER_SESSION_HUMAN_TURN") && r.out.includes("earlier session " + SID2));
-check("named earlier session folded", !r.out.includes("w".repeat(500)));
+check("named earlier session: its reply is whole", r.out.includes("w".repeat(500) + "\n"));
 check("named sibling (8-char prefix) appended lazily and included", r.out.includes("NEVER_COMPACTED_SIBLING_TURN") && fs.existsSync(path.join(HOME, ".claude", "super-token-saver-data", PROJECT, SID3, "restore-ledger.md")));
 check("named session still being written after this one began is left out", !r.out.includes("PARALLEL_SESSION_TURN"));
 check("earlier sessions rendered oldest first", r.out.indexOf("NEVER_COMPACTED_SIBLING_TURN") < r.out.indexOf("EARLIER_SESSION_HUMAN_TURN"));
@@ -210,6 +207,17 @@ fs.writeFileSync(oneT, [user("one giant reply follows"), assistant([{ type: "tex
 hk = runHook(ONE_SID, oneT);
 check("single entry over the cap: cut, marked, output under the cap", hk.ctx.length < HOOK_CHAR_CAP && hk.ctx.includes("GIANT_HEAD") && hk.ctx.includes("…[cut here;"), `got ${hk.ctx.length}`);
 
+// A quadratic walk over the segment took minutes here; the hook stops the restore after 30 s.
+const LONG_SID = "99999999-9999-9999-9999-999999999999";
+const longT = path.join(projDir, `${LONG_SID}.jsonl`);
+const long = [];
+for (let i = 0; i < 12000; i++) long.push(user(`long turn ${i} ` + "h".repeat(400)), assistant([{ type: "text", text: `long reply ${i} ` + "r".repeat(400) }]));
+fs.writeFileSync(longT, long.join("\n") + "\n");
+const longStart = Date.now();
+hk = runHook(LONG_SID, longT);
+const longMs = Date.now() - longStart;
+check("a segment of 24,000 messages: the newest reply is there, well inside the hook's 30 s", hk.ctx.startsWith("# Restored:") && hk.ctx.includes("long reply 11999") && longMs < 10_000, `took ${longMs} ms`);
+
 // ── 4c''. super-compact handled the compaction: pointer only, marker consumed ──
 
 const markerDir = path.join(HOME, ".claude", "super-token-saver-data", ".super-compact");
@@ -218,7 +226,7 @@ fs.mkdirSync(markerDir, { recursive: true });
 fs.writeFileSync(marker, "{}");
 hk = runHook(SID, transcript);
 check("handled marker: pointer only, no turns re-injected", hk.ctx.startsWith("# Compaction handled by super-compact") && hk.ctx.includes(restoreFile) && !hk.ctx.includes("picked up [Session:33333333"));
-check("handled marker: names the transcript and how to read an [L{n}] original", hk.ctx.includes(transcript) && hk.ctx.includes("[L{n}]") && hk.ctx.includes("message.content") && hk.ctx.includes("first 100 characters"));
+check("handled marker: names the transcript and how to read an [L{n}] original", hk.ctx.includes(transcript) && hk.ctx.includes("[L{n}]") && hk.ctx.includes("message.content") && hk.ctx.includes("first 600 characters") && hk.ctx.includes("What the user saw is whole"));
 check("handled marker consumed", !fs.existsSync(marker));
 fs.writeFileSync(marker, "{}");
 const stale = Date.now() / 1000 - 3600;
@@ -260,6 +268,15 @@ check("codex entries keep the rollout's own line numbers", /L2\] User:/.test(cx.
 const codexLedgers = [];
 (function walk(d) { let es = []; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; } for (const e of es) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (e.name === "restore-ledger.md") codexLedgers.push(f); } })(path.join(HOME, ".claude", "super-token-saver-data", "codex"));
 check("codex ledger lives under the codex cache subtree", codexLedgers.length === 1 && codexLedgers[0].includes(CSID));
+
+// ── 4e. only the hosts' own tags make a machine note; a message of the person may open with any other ─
+
+const { classify } = require(SCRIPT);
+const roleOf = (text) => classify({ type: "user", message: { role: "user", content: text } }).role;
+check("a paste, an answer to a question and a prompt built from tags are the person's",
+  ["<pasted_content id=\"1\">x</pasted_content>", "<send_user_message_question_reply>\n[{\"answer\":\"yes\"}]", "<context>x</context> do it", "<bash-input>ls</bash-input>", "<div> is not closed, why?"].every((t) => roleOf(t) === "User"));
+check("notes of Claude Code and Codex are machine notes",
+  ["<command-message>x</command-message>", "<system-reminder>x</system-reminder>", "<bash-stdout>x</bash-stdout>", "<turn_aborted>x", "<codex_internal_context source=\"x\">"].every((t) => roleOf(t) === "Machine"));
 
 // ── 5. nothing to restore is an error, never an empty success ────────────────
 // A different project dir, so no handoff.md or earlier ledger is there to be restored.
