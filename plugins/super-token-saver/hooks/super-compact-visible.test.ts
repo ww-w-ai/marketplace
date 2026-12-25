@@ -310,15 +310,16 @@ test('a message of the person that mentions a tag or a notification of an agent 
 
 describe('the compaction as the engine calls it', () => {
   const ROWS = 40
+  const DATA = '/home/u/.claude/super-token-saver-data/.super-compact'
   const conversation = () => stamp(Array.from({ length: ROWS }, (_, i) => say(i % 2 ? 'assistant' : 'user', `${i % 2 ? 'answer' : 'question'} ${i} ${'x'.repeat(900)}`)))
 
   /** The engine beneath the module: a ready prepared summary, and `transcript` as what transcript-lines.js printed. */
-  function engine(on: On, transcript: (msgs: readonly SessionMessage[]) => { stdout: string; isStdoutTruncated: boolean }, msgs: readonly SessionMessage[]) {
+  function engine(on: On, transcript: (msgs: readonly SessionMessage[]) => { stdout: string; isStdoutTruncated: boolean }, msgs: readonly SessionMessage[], threshold = () => THRESHOLD) {
     const written = new Map<string, string>()
     on('session.id', () => ({ value: 'sid' }))
     on('session.cwd', () => ({ value: '/p' }))
     on('session.model', () => ({ value: 'some-model' }))
-    on('session.usage', () => ({ value: { context: {} } }) as never)
+    on('session.usage', () => ({ value: { context: { breakdown: { autoCompactThreshold: threshold() } } } }) as never)
     on('clock.now', () => ({ value: 0 }))
     on('env.get', () => ({ value: '/home/u' }))
     on('ui.log', () => ({ value: undefined }))
@@ -330,7 +331,8 @@ describe('the compaction as the engine calls it', () => {
     })
     on('process.run', () => ({ value: { exitCode: 0, stderr: '', isStderrTruncated: false, ...transcript(msgs) } }))
     on('model.complete', () => ({ value: { isAnswered: true, text: 'IMMEDIATE', usage: {} } }) as never)
-    return () => JSON.parse(written.get('/home/u/.claude/super-token-saver-data/.super-compact/sid.json')!) as Record<string, unknown>
+    const report = () => JSON.parse(written.get(`${DATA}/sid.json`)!) as Record<string, unknown>
+    return Object.assign(report, { written })
   }
   const rowsOf = (msgs: readonly SessionMessage[]) =>
     JSON.stringify({ path: '/p/sid.jsonl', rows: msgs.map((m, i) => ({ line: 10 + 2 * i, role: m.role, head: m.text.slice(0, 120) })), queued: [{ line: 13, text: 'sent in between' }] })
@@ -354,5 +356,35 @@ describe('the compaction as the engine calls it', () => {
     expect(/\[L\d+\]/.test(joined(messages))).toBe(false)
     expect(report().linePointersUnavailable).toBe('transcript-lines output over 4 MiB')
     expect(report().preparedFallback).toBe('transcript-unavailable')
+  })
+
+  test('a precompute is declined and leaves nothing behind; the compaction after it installs the prepared summary with its handled marker', async ($, on) => {
+    const msgs = conversation()
+    const { written } = engine(on, m => ({ stdout: rowsOf(m), isStdoutTruncated: false }), msgs)
+    const early = await $.session.compact({ trigger: 'precompute', messages: msgs })
+    expect(typeof early.skip).toBe('string')
+    expect(early.messages).toBe(undefined)
+    expect([...written.keys()]).toEqual([])
+    const { messages = [] } = await $.session.compact({ trigger: 'auto', messages: msgs })
+    expect(messages[0]!.text.includes('PREPARED')).toBe(true)
+    expect(written.has(`${DATA}/sid.json`)).toBe(true)
+    expect(JSON.parse(written.get(`${DATA}/sid.prepared.json`)!).status).toBe('consumed')
+  })
+
+  test('the start of a turn writes the threshold of the engine for the watcher', async ($, on) => {
+    const { written } = engine(on, m => ({ stdout: rowsOf(m), isStdoutTruncated: false }), [])
+    on('turn.start', (_$, e) => ({ turnId: e.turnId }) as never)
+    await $.turn.start({ turnId: 't1' } as never)
+    expect(JSON.parse(written.get(`${DATA}/sid.engine.json`)!)).toEqual({ threshold: THRESHOLD })
+  })
+
+  test('a window changed within the session (/autocompact, or raised by the engine) reaches the watcher at the next turn', async ($, on) => {
+    let threshold = 367_000
+    const { written } = engine(on, m => ({ stdout: rowsOf(m), isStdoutTruncated: false }), [], () => threshold)
+    on('turn.start', (_$, e) => ({ turnId: e.turnId }) as never)
+    await $.turn.start({ turnId: 't1' } as never)
+    threshold = 967_000
+    await $.turn.start({ turnId: 't2' } as never)
+    expect(JSON.parse(written.get(`${DATA}/sid.engine.json`)!)).toEqual({ threshold: 967_000 })
   })
 })
