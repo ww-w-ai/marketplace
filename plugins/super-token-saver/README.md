@@ -14,7 +14,7 @@ The plugin automatically reduces token waste and keeps session context bounded. 
 
 | Feature | What happens | Impact |
 | ------- | ------------ | ------ |
-| 🗜️ super-compact | Prepares a continuation summary in the background and brings back what you and Claude said, word for word | Bounded sessions and preserved context without waiting for auto-compact |
+| 🗜️ super-compact | Prepares a continuation summary in the background that keeps your open requests and decisions in your own words | Bounded sessions and preserved context without waiting for auto-compact |
 | 🧠 Session Architect | Hands heavy work to SubTasks (37.5% cheaper cache) and bundles tool calls to cut round-trips | Smaller context, fewer round-trips, lower bills |
 | 🪶 Concise Mode | Trims the padding from responses and keeps the substance | Fewer output tokens per reply |
 | 🔄 /s-continue | Replaces /compact. Zero LLM calls, zero cost, zero information loss. Restores **Codex** sessions too | Free context restoration in both tools |
@@ -73,9 +73,9 @@ To remove the 2,200 hidden tokens in CC's built-in git instructions ([details](#
 
 **New in v3.8.0.** Keep working while your next continuation is prepared.
 
-When 10% of Claude Code's auto-compact threshold is left (at least 30,000 tokens), a background fork pre-writes a continuation summary while you work. When compaction fires, the prepared summary, bounded near 10,000 tokens, replaces the engine's lossy summary. Your messages and Claude's replies to you come back word for word, the reports in the middle of a long autonomous run included, each with an `[L{n}]` pointer to its line in the transcript. Tool calls and their results are left out of that part; the last stretch of work stays verbatim, tool traffic included. When the room for the conversation is used up, the oldest messages keep only their start, then drop out, and the summary says how many.
+When 10% of Claude Code's auto-compact threshold is left (at least 30,000 tokens), a background fork pre-writes a continuation summary while you work. When compaction fires, the prepared summary, about 13,000 to 16,000 tokens in a long session, replaces the engine's lossy summary. Everything said and done after the point it reaches stays word for word, tool traffic included. What the summary covers is not repeated beside it, so the session starts with more room. During an autonomous run, when you typed nothing after that point, your last five exchanges come back whole as well, each with an `[L{n}]` pointer to its line in the transcript.
 
-The session restarts small instead of ballooning: about 96,000 tokens in the median, simulated over 88 compactions of one very long session with a 367,000-token threshold. The summary is ready ahead of time, so you don't wait for auto-compact. Bounding the session while retaining context saves tokens and makes long sessions convenient.
+The session restarts small instead of ballooning: the plugin puts back about 42,000 tokens, replayed on 12 compactions of one long autonomous session. The summary is ready ahead of time, so you don't wait for auto-compact. Bounding the session while retaining context saves tokens and makes long sessions convenient.
 
 The summary carries into the next session through `/s-continue`. Codex sessions are handled the same way through after-compact restore. It's automatic, needs zero configuration, and falls back to Claude Code's own compaction if anything goes wrong.
 
@@ -151,7 +151,7 @@ Claude Code and Codex can't read each other's history. One writes to `~/.claude/
 
 It's fast, too. A Codex rollout isn't run through a second parser. It's rewritten into the shape Claude Code already writes, **line for line**, so one pipeline serves both and every `L{n}` marker still points at the exact line in the original Codex file. A 12 MB, 1,540-line rollout takes **0.13 s**.
 
-**Auto-compact keeps the conversation accessible.** What you and Claude said comes back word for word, with a pointer to each message's line in the transcript, next to the prepared continuation summary. Codex compaction and thread rollback are handled through after-compact restore too.
+**Auto-compact keeps the conversation accessible.** The prepared continuation summary carries your open requests and decisions in your own words, everything after it stays word for word, and every original stays in the transcript, whose path Claude is told. Codex compaction and thread rollback are handled through after-compact restore too.
 
 |                        | Claude Code session | Codex session |
 | ---------------------- | ------------------- | ------------- |
@@ -456,8 +456,8 @@ With git-lite enabled, the plugin actually **saves** ~1,920 tokens per session (
 
 Apache-2.0
 
-## Antigravity · 3.10.1
+## Antigravity · 3.10.2
 
 Includes s-compact, s-continue, usage-view and report-limit for Claude Code and Codex data. No native Antigravity transcript parser, hooks or status-line installer.
 
-[Antigravity ZIP](https://github.com/ww-w-ai/super-token-saver/releases/download/v3.10.1/super-token-saver-antigravity.zip) · [Install and verify](https://github.com/ww-w-ai/marketplace#antigravity)
+[Antigravity ZIP](https://github.com/ww-w-ai/super-token-saver/releases/download/v3.10.2/super-token-saver-antigravity.zip) · [Install and verify](https://github.com/ww-w-ai/marketplace#antigravity)

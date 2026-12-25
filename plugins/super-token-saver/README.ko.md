@@ -146,7 +146,7 @@ Claude Code와 Codex는 서로의 대화 기록을 읽지 못합니다. Claude C
 
 속도도 문제없습니다. Codex 기록은 별도 파서를 거치지 않고 Claude Code가 쓰는 형식으로 **줄 대 줄** 변환됩니다. 파이프라인 하나가 양쪽을 처리하고, `L{n}` 마커는 원본 Codex 파일의 그 줄을 그대로 가리킵니다. 12 MB, 1,540줄짜리 기록도 **0.13초**면 끝납니다.
 
-**auto-compact가 일어나도 대화는 이어집니다.** Claude Code가 스스로 컨텍스트를 압축하면, 플러그인의 after-compact 훅이 압축 직전 대화(사용자 발화와 Claude 응답)를 기록에서 꺼내 다시 넣어 줍니다. 요약이 아니라 원문이고, 빠지는 구간이 없습니다. Codex의 압축과 스레드 롤백도 같은 방식으로 되살립니다.
+**auto-compact가 일어나도 대화는 이어집니다.** Claude Code가 스스로 컨텍스트를 압축하면, 미리 써 둔 요약이 앞부분을 대신하고 그 뒤에 오간 말과 작업은 원문 그대로 남습니다. 끝나지 않은 요청과 정하신 내용은 요약에 원문으로 들어갑니다. 요약 뒤에 직접 쓰신 말이 없으면 마지막으로 주고받은 대화 다섯 번도 원문으로 남깁니다. Codex의 압축과 스레드 롤백도 같은 방식으로 되살립니다.
 
 |                        | Claude Code 세션 | Codex 세션 |
 | ---------------------- | ------------------- | ------------- |
@@ -594,8 +594,8 @@ git-lite를 켰다면 플러그인이 세션당 ~1,920 토큰을 오히려 **아
 
 Apache-2.0
 
-## Antigravity · 3.10.1
+## Antigravity · 3.10.2
 
 공개 예시는 가상 데이터입니다. Claude Code와 Codex의 기록을 다루는 4개 스킬을 제공합니다. Antigravity 자체 전사나 자동 훅은 지원하지 않습니다.
 
-[Antigravity ZIP](https://github.com/ww-w-ai/super-token-saver/releases/download/v3.10.1/super-token-saver-antigravity.zip) · [Install and verify](https://github.com/ww-w-ai/marketplace#antigravity)
+[Antigravity ZIP](https://github.com/ww-w-ai/super-token-saver/releases/download/v3.10.2/super-token-saver-antigravity.zip) · [Install and verify](https://github.com/ww-w-ai/marketplace#antigravity)
