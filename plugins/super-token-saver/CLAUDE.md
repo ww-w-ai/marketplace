@@ -41,7 +41,7 @@ output line per input line**, and everything downstream runs unchanged.
   runs while `.codex-normalized` still exists at the root). Gate: `node scripts/test-cache-host-split.js`.
 - Gate: `node scripts/test-codex-adapter.js` — synthetic fixture, no real transcript needed.
 - **Never read a whole Codex rollout into one string.** A rollout can pass V8's max string length
-  (~512 MB; a 694 MB one was measured) and the throw stops usage-view and restoration alike. Use
+  (~512 MB) and the throw stops usage-view and restoration alike. Use
   `forEachLine()` in `codex-transcript.js`; its chunk-boundary cases are in the adapter test.
 - **The Claude path is byte-identical** and must stay so; `preprocess.js` only changes its footer
   when `--original` is passed. Verify by diffing against `git show main:scripts/preprocess.js`.
@@ -102,7 +102,7 @@ turns that fit. Claude Code caps additionalContext at 10,000 characters and show
 whether Codex has the same cap is unverified. **An earlier session is included only when this
 session's ledger names it** (full id, or `Session:` + 8-char prefix); "same project, newest five"
 once filled a restore with unrelated sessions. **Never anchor the hook's window on
-`compact_boundary`**: the hook runs before Claude Code writes that record (measured 112 ms before),
+`compact_boundary`**: the hook runs before Claude Code writes that record,
 and a boundary-anchored window once handed back the segment before the one that had just been
 dropped. Gate: `node scripts/test-restore-ledger.js`.
 
@@ -128,8 +128,7 @@ the fork began — every later line is newer than the summary. **The summary ins
 - **The transcript path comes from the hook, never from `~/.claude/projects`.** The watcher records the
   path its hook was given in `<sid>.seen.json` and `scripts/transcript-lines.js` reads it, else every
   root of `lib/transcript-roots.js`. Looking under `~/.claude` alone gave a session of another config dir
-  no line pointers, and without pointers the mod cannot place a prepared summary: one real session threw
-  every one of them away and wrote a second one while the person waited.
+  no line pointers, which would force immediate summarization.
 - **A marker is cleared by a compaction, never by the size of the context.** A used marker, one older than
   the newest boundary, one made from another transcript and one made for another threshold are removed. The old rule, "under half of the
   threshold", kept a used marker when much of the conversation came back, and nothing was prepared.
@@ -139,66 +138,64 @@ the fork began — every later line is newer than the summary. **The summary ins
   `compacted` row carries no pre-compaction size).
 - **Idle compaction (Claude Code 2.1.299+) also arrives as `auto` and must not be learned.** A
   conversation over 200K tokens (`CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`) quiet for about 54 minutes is
-  compacted before its one-hour cache expires; `"idleCompaction": false` turns it off. Every early
-  compaction measured so far was this (242,405 and 434,694 against 517,000, both ~53 min after the last
-  request), so the watcher skips a boundary that started 45+ minutes after the last user/assistant
+  compacted before its one-hour cache expires. `"idleCompaction": false` turns it off. The watcher
+  skips a boundary that started 45+ minutes after the last user/assistant
   row. The mod handles it like any other compaction: in the terminal it is `auto` (immediate summary
   when nothing is prepared); in VS Code and the desktop app it is `precompute`, a result the engine keeps
   and installs later.
 - **A `precompute` is always declined** (`PRECOMPUTE_DECLINED`). The engine installs a kept result without
   calling the mod again, so no handled marker stood there and the after-compact hook restored the whole
-  dialogue a second time (seen in a real session). Declined, the compaction itself comes to the mod.
+  dialogue a second time. Declined, the compaction itself comes to the mod.
 - **Compaction waits for a running preparation.** `scripts/precompact-wait.js` owns when to give up:
   the marker stops running, its pid is gone, 5 minutes, or the fork's 10-minute timeout since arming.
   The mod runs it through `$.process.run` (a `$.clock` wait spends the hook's 10 s budget). Without
-  the mod a `PreCompact` hook runs it (`--hook`, timeout 330 s); measured on Codex, compaction was
-  held 150 s and ran after.
+  the mod a `PreCompact` hook runs it (`--hook`, timeout 330 s).
 
 | | ① CC, mod on | ② CC before 2.1.287 / Codex |
 |---|---|---|
 | prepare at the arm point | fork → `prepared.json` | same |
 | preparation still running | the mod waits | the `PreCompact` hook waits |
 | compaction | the mod: prepared summary; else summarizes then and there; else core untouched | engine default |
-| after-compact shell hook | handled marker → pointer to `restore.md` only; no marker → full ledger restore | ready prepared summary leads the restore (`restore-ledger.js --prepared-json`), then is marked consumed; else the ledger as-is |
+| after-compact shell hook | handled marker → pointer to `restore.md` only; no marker → full ledger restore | `restore-ledger.js --prepared-json` claims a ready summary before restoring it; else the ledger as-is |
 | machine messages (teammate reports, subagent notices) | their content in the summary; behind its boundary verbatim | summary layer when prepared, else re-injected verbatim |
 
 **The mod is Claude Code-only** (2.1.287+). `hooks/hooks.json` lists `hooks/super-compact.ts` under
 `modules` beside the shell `hooks` (older Claude Code strips the unknown key; `claude plugin
 validate` reads both). It handles `/compact` and auto-compaction alike and rebuilds the conversation
-as follows. The owner's rule (2026-12-26): the covered part is in the summary, so nothing of it comes back
-beside it.
-1. The summary of everything up to its boundary (section A = before the last compaction, section B = since
-   then). Its instruction asks for every open request, decision and standing directive in the person's own
-   words, because their messages do not come back.
-2. Only when the person typed nothing behind the boundary (an autonomous run; notices, agents' messages and
-   scheduled prompts are not theirs): the last `KEPT_EXCHANGES` (5) exchanges before it, their words whole
-   with the answer to each, `[L{n}]` in front. `scripts/transcript-lines.js` finds them in the transcript,
-   across earlier compactions, so a rebuild never has to be read back.
-3. Everything behind the boundary, verbatim, tool results included.
+as follows.
+
+1. One continuation message contains sections A and B and a record of earlier exchanges.
+   The [instruction](scripts/super-compact-prompt.txt) dates quotes and states what remains open.
+   The record labels speakers, local times, original lines and the request awaiting a reply.
+   Missing transcript metadata is marked unknown.
+2. [Transcript lines](scripts/transcript-lines.js) finds originals across compactions. A partial
+   read skips copies behind every boundary and a short result triggers a full read, which also
+   recovers a fork's only copies. Keep the covered span or five exchanges, whichever is longer.
+   Fit newest first within 20,000 estimated tokens and 10% of the engine threshold. Reserve the
+   summary and live turns first, leaving at least 25% free when possible. Give the count and line
+   range of omitted exchanges when the notice fits. If the newest exchange alone exceeds the
+   budget, shorten its longest messages in the middle and mark the original lines.
+3. Only messages after the cutoff stay live, including tool results.
+
+Both the mod and the shell restore use [the same claim](scripts/precompact-wait.js). The ready
+marker becomes consumed before either receives its text. A claim before the latest boundary or beyond the transcript end
+requires a fresh summary in the mod. The shell alone restores the ledger in that case.
 
 The boundary is behind the last message known to be covered (`coveredLine`): one whose transcript row is not
 found counts as not covered. It moves back only to the call of a tool result that
-arrived behind it (`verbatimStart`). Replayed on 12 compactions of one autonomous session: 100K tokens put
-back before, 42K now, of which 26K are the tool traffic behind the boundary.
+arrived behind it (`verbatimStart`).
 With no prepared summary the boundary is the start of the last 5% of the conversation and the module
 summarizes the rest itself (`$.model.complete` on the session's model; a 400/413 refusal splits the request in two,
 the older half carried as a continuation summary). When that fails too it returns `next(e)`
 untouched and writes no handled marker.
 
-- **A restored past user message must never read as a new request.** The exchanges of point 2 are real
-  `user` messages, so one that got a reply carries `(already handled)`. The mark cannot know whether the work is
-  finished ("started" is a reply too), so the summary message says that the summary's open requests go on and
-  the rest is history. One without a reply has no mark and is the request being worked on. The hook restore
-  and `restore.js` open with the same statement. A restore path without it made the model re-run old user
-  turns after an auto-compact.
 - **Messages sent while the assistant works are attachments, which the engine leaves out of what it hands
   the mod.** It writes one again by itself only behind the first verbatim message. So a summary written at
   the compaction gets them in its request (`withQueued`), and one that stands between `coveredLine` and the
   first verbatim message is put back (`sentBeforeVerbatim`).
 - **Never rebuild around core's result.** Core's summary is an engine message with a `handle`, so a
-  `!m.handle` filter drops it and the summary comes out empty (measured, three compactions in one
-  night). And core run inside the mod fires the after-compact hook before the mod has written the
-  handled marker (measured 46 ms earlier), so the restore was injected twice.
+  `!m.handle` filter drops it and the summary comes out empty. Running core inside the mod fires
+  the after-compact hook before the handled marker is written and can inject the restore twice.
 
 - **The mod hides the client's stale "Running SessionStart hooks…" text.** With a replacing module the
   client sends `compact_end` before the SessionStart(compact) hooks and none after, so the spinner
@@ -209,10 +206,9 @@ untouched and writes no handled marker.
 - **How to read an original is not in the summary**: the after-compact hook injects it with the transcript
   path (`lookupGuide` in `scripts/restore-ledger.js`, gate `test-restore-ledger.js`).
 - **Sizes are counted with a measured estimate.** `estimateTokens` in `hooks/super-compact.ts` is ~2.1
-  ASCII chars per token and ~1.35 tokens per other char (`count_tokens` on 3,975 texts of a real
-  session; the earlier 4 and 1.5 counted every kind 1.8–2.0× too few). `scripts/restore-ledger.js` still has the old ratios for its 60K restore budget.
+  ASCII chars per token and ~1.35 tokens per other char. The ledger has a separate restore budget.
 - **PreCompact hooks do not run when the mod replaces the summary** (the engine runs them inside its
-  own summary step). The mod waits for the prepared summary itself (`awaitPrepared` →
+  own summary step). The mod waits for the prepared summary itself (`takePrepared` →
   `precompact-wait.js`), so the `PreCompact` entry matters only without the mod.
 
 The mod writes the handled marker `~/.claude/super-token-saver-data/.super-compact/<sid>.json` (the
@@ -254,7 +250,7 @@ the automatic ledger command against the exact transcript, without switching to 
 - **A reset coupon ends a window early; both /usage-view and /report-limit split there.** Claude
   Code: `buildGlobalTsMapper(..., { splitOverlaps: true })`. Codex: the lane's windows as recorded
   (`scripts/lib/codex-limit-windows.js`), never tiled back from the latest reset. Merging put two
-  windows' usage under one 5h label (measured: 9.5 h).
+  windows' usage under one 5h label.
 - **A dual-host skill must not hardcode one host's plugin root.** Claude Code exports
   `CLAUDE_PLUGIN_ROOT`; Codex does not reliably export `CODEX_PLUGIN_ROOT`. Use
   `PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT:-${CODEX_PLUGIN_ROOT}}"`, falling back to the skill's own
@@ -262,10 +258,7 @@ the automatic ledger command against the exact transcript, without switching to 
   runs against `/scripts/...`.
 - **Gate**: `python3 scripts/test_product_parity.py` — skills set, manifest name/version agreement,
   the plugin-root rule, and the four exact install commands in every `README-CODEX.*`.
-- **The other three skills are a backlog item, not a boundary** — `docs/CODEX-PORT-BACKLOG.md`
-  records what Codex actually writes (`event_msg/token_count`, `rate_limits`) and the one
-  assumption that has to break first: the 5-hour window is Claude Code's, and Codex reported a
-  10080-minute one.
+- **Codex reports its own limit windows.** Use the duration in each [Codex event](docs/CODEX-PORT-BACKLOG.md#what-codex-actually-records).
 - **Codex publication needs the marketplace repo too**: `.agents/plugins/marketplace.json` plus a
   vendored copy under `plugins/<name>/` (Codex installs `source: local`, unlike Claude Code's git URL).
 
@@ -307,13 +300,6 @@ All model rates (input, cacheCreate5m, cacheCreate1h, cacheRead, output, context
 
 ### Skills execute via LLM instruction
 Skills have no runtime code — `SKILL.md` files contain the full execution plan that Claude follows. The LLM is the runtime.
-
-### Rate-limit burn analysis: read the doc, do not re-derive
-Before any "5h/7d window consumption by model" or "is Fable cheaper on Max" analysis, read
-`docs/RATE-LIMIT-BURN-METHOD.md`. It fixes the data sources (plugin cache only, never re-parse
-JSONL), the 5-point interval cut, the joint NNLS, the confirmed per-model factors, and a known
-`build-report.js` undercount (`--all` drops sessions that `cd` across worktrees). Extend that doc;
-do not recompute from scratch.
 
 ### /usage-view runs as background agent
 `/usage-view` launches a background Agent (SubTask) so the user can keep working. The agent runs `analyze-usage.js` → `build-report.js` → opens browser. Agent prompt is in `skills/usage-view/agent-prompt-template.txt`.
