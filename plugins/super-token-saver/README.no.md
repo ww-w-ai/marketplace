@@ -64,9 +64,9 @@ For å trimme 2 200 skjulte tokens fra CC-ens innebygde git-instruksjoner ([deta
 
 ---
 
-## 🗜️ super-compact · Claude Code
+## 🗜️ super-compact · Claude Code & Codex
 
-Sammendraget viser datoen for tidligere meldinger og status for hver forespørsel. Senere meldinger blir stående i samtalen.
+Begge vertene forbereder et sammendrag etter samme regel nær sin egen komprimeringsgrense. Datert historikk siden forrige komprimering inneholder minst fem utvekslinger når de finnes og får plass i budsjettet, nyeste først. Meldinger og verktøyresultater utenfor sammendraget beholdes; det forberedte sammendraget brukes én gang. Codex beholder også sitt eget sammendrag; uten forberedelse brukes dette, de siste 5 % ordrett og historikken.
 
 ---
 

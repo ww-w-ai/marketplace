@@ -64,9 +64,9 @@ CC'nin yerleşik git talimatlarından 2.200 gizli token kırpmak için ([ayrınt
 
 ---
 
-## 🗜️ super-compact · Claude Code
+## 🗜️ super-compact · Claude Code & Codex
 
-Özette önceki yazışmaların tarihleri ve her isteğin durumu görünür. Sonraki mesajlar konuşmada kalır.
+İki ana makine de kendi sıkıştırma sınırına yaklaşırken aynı kuralla özet hazırlar. Önceki sıkıştırmadan bu yana tarihli geçmiş, mevcut ve bütçeye sığıyorsa en az beş konuşmayı yeniden eskiye içerir. Özetin kapsamadığı mesajlar ve araç sonuçları korunur; hazırlanan özet bir kez kullanılır. Codex kendi özetini de tutar; hazırlık yoksa bu özet, son %5'in birebir metni ve geçmiş kullanılır.
 
 ---
 

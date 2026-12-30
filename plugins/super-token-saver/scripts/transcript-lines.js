@@ -49,7 +49,7 @@ const HEAD_CHARS = 120;
 /** Every row isBoundary() accepts carries this text. */
 const BOUNDARY_MARK = "compact_boundary";
 /** A long autonomous run can span many compactions. */
-const MIN_EXCHANGES = 5;
+const { MIN_EXCHANGES, recentHistory } = require("./lib/compact-rules.js");
 /** The spans between compactions that are searched for them before the whole file is. */
 const RECENT_SPANS = 4;
 
@@ -190,11 +190,7 @@ function readRows(file, coveredLine = Infinity) {
   const live = spans[spans.length - 1];
   // Leave room for earlier questions even if many more arrived after preparation.
   const until = coveredLine < boundaryLine ? boundaryLine : coveredLine;
-  const recent = (all) => {
-    const current = all.filter(x => x.person.some(p => p.line > boundaryLine && p.line <= until)).length;
-    const covered = all.filter(x => x.person[0].line <= until).length;
-    return all.slice(Math.max(0, covered - Math.max(current, MIN_EXCHANGES)));
-  };
+  const recent = (all) => recentHistory(all, boundaryLine, until);
   let exchanges = exchangesIn((read) => spans.flat().forEach(({ line, json }) => read(json, line)), isMidFile, boundaryLine);
   // The first exchange in a partial read may start with a follow-up to an older open request.
   // Require a preceding exchange before trusting the beginning of the selected range.

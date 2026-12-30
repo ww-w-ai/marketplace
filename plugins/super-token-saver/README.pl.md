@@ -64,9 +64,9 @@ Aby przyciąć 2200 ukrytych tokenów z wbudowanych instrukcji git CC ([szczegó
 
 ---
 
-## 🗜️ super-compact · Claude Code
+## 🗜️ super-compact · Claude Code & Codex
 
-Podsumowanie zawiera daty wcześniejszych wypowiedzi i stan każdej prośby. Późniejsze wiadomości pozostają w rozmowie.
+Oba środowiska przygotowują podsumowanie według tej samej zasady blisko własnego limitu kompresji. Datowana historia od poprzedniej kompresji zawiera co najmniej pięć wymian, jeśli są dostępne i mieszczą się w budżecie, od najnowszych. Nieobjęte wiadomości i wyniki narzędzi pozostają; przygotowane podsumowanie jest używane raz. Codex zachowuje też własne podsumowanie; bez przygotowania używa go wraz z ostatnimi 5% dosłownie i historią.
 
 ---
 

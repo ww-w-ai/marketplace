@@ -64,9 +64,9 @@ CC 내장 git 지침의 숨은 토큰 2,200개를 걷어내려면 ([상세](#%EF
 
 ---
 
-## 🗜️ super-compact · Claude Code
+## 🗜️ super-compact · Claude Code & Codex
 
-이전 대화는 날짜와 시각, 원문 줄 번호와 함께 요약에 남습니다. 각 요청의 처리 상태는 요약에서 확인할 수 있습니다. 요약 범위 뒤에 보낸 메시지는 대화에 그대로 남습니다.
+두 호스트는 각자의 압축 한도에 가까워지면 같은 규칙으로 요약을 준비합니다. 이전 압축 이후의 날짜별 기록에는 예산 안에서 가능한 경우 최소 다섯 번의 문답이 최신순으로 들어갑니다. 요약에 포함되지 않은 메시지와 도구 결과도 남으며, 준비된 요약은 한 번 사용합니다. Codex 자체 요약도 남고, 준비된 요약이 없으면 자체 요약과 최근 5%의 원문, 이전 대화 기록을 사용합니다.
 
 ---
 
@@ -152,7 +152,7 @@ Claude Code와 Codex는 서로의 대화 기록을 읽지 못합니다. Claude C
 
 속도도 문제없습니다. Codex 기록은 별도 파서를 거치지 않고 Claude Code가 쓰는 형식으로 **줄 대 줄** 변환됩니다. 파이프라인 하나가 양쪽을 처리하고, `L{n}` 마커는 원본 Codex 파일의 그 줄을 그대로 가리킵니다. 12 MB, 1,540줄짜리 기록도 **0.13초**면 끝납니다.
 
-**auto-compact가 일어나도 대화는 이어집니다.** Claude Code가 스스로 컨텍스트를 압축하면, 미리 써 둔 요약이 앞부분을 대신하고 그 뒤에 오간 말과 작업은 원문 그대로 남습니다. 끝나지 않은 요청과 정하신 내용은 요약에 원문으로 들어갑니다. 요약 뒤에 직접 쓰신 말이 없으면 마지막으로 주고받은 대화 다섯 번도 원문으로 남깁니다. Codex의 압축과 스레드 롤백도 같은 방식으로 되살립니다.
+**auto-compact 뒤에도 대화가 이어집니다.** 두 호스트 모두 압축 전에 요약을 준비합니다. Codex는 자체 요약도 보존하며, 준비된 요약이 없으면 자체 요약과 최근 5%의 원문, 이전 대화 기록을 사용합니다.
 
 |                        | Claude Code 세션 | Codex 세션 |
 | ---------------------- | ------------------- | ------------- |
@@ -599,8 +599,8 @@ git-lite를 켰다면 플러그인이 세션당 ~1,920 토큰을 오히려 **아
 
 Apache-2.0
 
-## Antigravity · 3.10.3
+## Antigravity · 3.11.0
 
 공개 예시는 가상 데이터입니다. Claude Code와 Codex의 기록을 다루는 4개 스킬을 제공합니다. Antigravity 자체 전사나 자동 훅은 지원하지 않습니다.
 
-[Antigravity ZIP](https://github.com/ww-w-ai/super-token-saver/releases/download/v3.10.3/super-token-saver-antigravity.zip) · [Install and verify](https://github.com/ww-w-ai/marketplace#antigravity)
+[Antigravity ZIP](https://github.com/ww-w-ai/super-token-saver/releases/download/v3.11.0/super-token-saver-antigravity.zip) · [Install and verify](https://github.com/ww-w-ai/marketplace#antigravity)

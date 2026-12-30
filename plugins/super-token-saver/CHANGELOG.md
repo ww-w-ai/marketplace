@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.11.0] - 2026-12-31
+
+### Compaction
+
+- Codex and Claude Code now prepare a summary with the same lead time relative to each host’s compaction limit. Codex reads the running session’s options and counts pending tool results. Both hosts count images and audio without charging for base64 text.
+- Codex restores dated exchanges newest first, with original line numbers. It keeps the covered span or five exchanges, whichever is longer, within the history budget. Later work and tool results stay verbatim.
+- Both hosts claim each prepared summary once and reject stale coverage or another plugin version. Codex keeps its native summary. If preparation fails, it also restores recent history and the last 5% of work.
+- Codex uses the session’s model and provider. Preparation skips sessions whose destination or login cannot be established. Restart Codex and resume existing sessions after updating so the startup hook can record the configuration.
+
+### Usage reports
+
+- Added prices for Fable 5.2, Opus 5.6, Sonnet 5.5 and 5.6, Haiku 5.5 and Mythos 5 through 5.2, including Haiku’s long-prompt rates.
+
 ## [3.10.3] - 2026-12-29
 
 ### Fixed

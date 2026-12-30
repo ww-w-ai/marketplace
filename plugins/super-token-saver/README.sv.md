@@ -64,9 +64,9 @@ För att ta bort 2 200 dolda tokens från CC:s inbyggda git-instruktioner ([deta
 
 ---
 
-## 🗜️ super-compact · Claude Code
+## 🗜️ super-compact · Claude Code & Codex
 
-Sammanfattningen visar datum för tidigare meddelanden och status för varje begäran. Senare meddelanden ligger kvar i samtalet.
+Båda värdarna förbereder en sammanfattning enligt samma regel nära sin egen komprimeringsgräns. Den daterade historiken sedan förra komprimeringen innehåller minst fem utbyten när de finns och ryms inom budgeten, nyast först. Meddelanden och verktygsresultat som inte täcks finns kvar; den förberedda sammanfattningen används en gång. Codex behåller även sin egen sammanfattning; utan förberedelse används den, de sista 5 % ordagrant och historiken.
 
 ---
 

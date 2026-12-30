@@ -8,7 +8,11 @@
  *   { status: "ready", summary, lastSeen, coveredLine, ... }   or   { status: "failed", reason, ... }
  *
  * coveredLine is the transcript's line count when the fork started: the fork read the file as it
- * was then, so every line after it is newer than the summary.
+ * was then, so every line after it is newer than the summary. The version the watcher stamped stays in the
+ * marker; a summary without this version's stamp is not used (lib/plugin-version.js).
+ *
+ * A Codex session is sent only when it is certain where it goes (lib/codex-fork.js). Otherwise it gets no summary:
+ * the marker fails without a retry, and NO_SUMMARY_LOG beside it names the session and the reason once.
  *
  * Usage: node precompact-prepare.js <sessionId> <transcriptPath> <cwd> <markerPath> [claude|codex]
  * Runs with SUPER_COMPACT_FORK=1 (set by the watcher) so the fork's own hooks never arm again.
@@ -17,11 +21,17 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const { forkSettings } = require("./lib/codex-fork.js");
+const { sessionEnvironment } = require("./lib/codex-launch.js");
+const hostPaths = require("./lib/host-paths.js");
 
 const FORK_TIMEOUT_MS = 10 * 60_000;
 const LAST_SEEN = "LAST SEEN:";
 /** The instruction asks for 80 characters; models overshoot. */
 const LAST_SEEN_MAX_CHARS = 400;
+const NO_SUMMARY_LOG = "no-summary.log";
+/** What Codex says, before it sends anything, when it has no such provider, no key for it, or no login. */
+const REFUSED_BY_CODEX = /Model provider `[^`]*` not found|Missing environment variable: `[^`]*`|Not logged in/;
 
 /**
  * The summary instruction, shared with hooks/super-compact.ts, which sends the same text when no
@@ -73,6 +83,15 @@ function writeMarker(marker, body) {
   fs.renameSync(tmp, marker);
 }
 
+/** Writes down why a session gets no summary, once: every later compaction of it would say the same. */
+function logOnce(marker, sid, reason) {
+  const file = path.join(path.dirname(marker), NO_SUMMARY_LOG);
+  const entry = `${sid}: no summary is prepared, ${reason}`;
+  let said = "";
+  try { said = fs.readFileSync(file, "utf8"); } catch { /* the first entry */ }
+  if (!said.includes(entry)) fs.appendFileSync(file, `${new Date().toISOString()} ${entry}\n`);
+}
+
 function main() {
   const [sid, transcript, cwd, marker, host] = process.argv.slice(2);
   if (!sid || !transcript || !marker) process.exit(1);
@@ -85,8 +104,13 @@ function main() {
 
   const startedAt = Date.now();
   const coveredLine = countLines(transcript);
-  const fork = host === "codex" ? forkCodex(sid, cwd, marker) : forkClaude(sid, cwd);
+  const fork = host === "codex" ? forkCodex({ sid, transcript, cwd, marker, launch: armed.launch }) : forkClaude(sid, cwd);
   const base = { ...armed, host: host || "claude", coveredLine, startedAt, durationMs: Date.now() - startedAt };
+  if (fork.unusable) {
+    finish(marker, { ...base, status: "failed", reason: fork.unusable, retry: false });
+    logOnce(marker, sid, fork.unusable);
+    return;
+  }
   const reply = fork.text !== undefined ? splitReply(fork.text) : undefined;
   if (!reply) {
     const reason = fork.reason || (fork.text !== undefined ? `no ${LAST_SEEN} line in the reply` : "no reply");
@@ -96,7 +120,7 @@ function main() {
   finish(marker, { ...base, status: "ready", summary: reply.summary, lastSeen: reply.lastSeen, ...fork.extra });
 }
 
-const spawnOptions = (cwd) => ({ cwd, env: process.env, encoding: "utf8", timeout: FORK_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 });
+const spawnOptions = (cwd, env = process.env) => ({ cwd, env, encoding: "utf8", timeout: FORK_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 });
 
 /**
  * The fork's own settings. verbose turns `--output-format json` into an array of events. Hooks
@@ -143,33 +167,52 @@ function forkClaude(sid, cwd) {
 /**
  * Codex: `codex exec fork` in a read-only sandbox. Exec options go before `fork` (after it they are
  * refused); --ephemeral keeps the fork out of the session list; -o writes the last reply to a file.
+ * lib/codex-fork.js gives its settings, or { unusable } with the reason why the session is not sent. It runs in the
+ * session's own environment, never in that of the hook.
  */
-function forkCodex(sid, cwd, marker) {
+function forkCodex({ sid, transcript, cwd, marker, launch }) {
+  const { env, unread } = launch?.pid ? sessionEnvironment(launch) : {};
+  // It could be read when the session started, so its Codex has ended: the session's next hook tries again.
+  if (unread && launch.start?.address) return { reason: unread };
+  // Without an environment forkSettings() always finds a reason: no address was noted.
+  const settings = forkSettings({ env: env ?? {}, home: hostPaths.homeDir(env), transcript, launch });
+  if (settings.unusable) return settings;
   const lastMessage = `${marker}.codex-reply-${process.pid}.txt`;
   const run = spawnSync(
     process.env.SUPER_COMPACT_CODEX || "codex",
-    ["exec", "--ephemeral", "-s", "read-only", "--skip-git-repo-check", "--json", "-o", lastMessage, "fork", sid, SUMMARY_PROMPT],
-    { ...spawnOptions(cwd), input: "" },
+    ["exec", "--ephemeral", "-s", "read-only", "--skip-git-repo-check", "--json", ...settings.args, "-o", lastMessage, "fork", sid, SUMMARY_PROMPT],
+    { ...spawnOptions(cwd, env), input: "" },
   );
   let text;
   try { text = fs.readFileSync(lastMessage, "utf8"); } catch { /* reported below */ }
   fs.rmSync(lastMessage, { force: true });
   const usage = codexUsage(run.stdout);
   if (text === undefined || run.status !== 0) {
-    return { reason: run.error?.message || (run.stderr || "").slice(-500) || `exit ${run.status}` };
+    const said = `${run.stderr ?? ""}\n${codexError(run.stdout) ?? ""}`;
+    const unusable = REFUSED_BY_CODEX.exec(said)?.[0];
+    return unusable ? { unusable } : { reason: run.error?.message || said.trim().slice(-500) || `exit ${run.status}` };
   }
   return { text, extra: { cacheReadTokens: usage?.cached_input_tokens, inputTokens: usage?.input_tokens } };
 }
 
-/** The usage of the fork's turn.completed event in `codex exec --json` output. */
-function codexUsage(stdout) {
+/** The last event of one of these types in `codex exec --json` output. */
+function lastEvent(stdout, ...types) {
   for (const line of String(stdout ?? "").split("\n").reverse()) {
     try {
       const ev = JSON.parse(line);
-      if (ev.type === "turn.completed") return ev.usage;
+      if (types.includes(ev.type)) return ev;
     } catch { /* not an event line */ }
   }
   return undefined;
+}
+
+/** The usage of the fork's turn. */
+const codexUsage = (stdout) => lastEvent(stdout, "turn.completed")?.usage;
+
+/** What went wrong in the fork's turn; with --json it is said there, not on stderr. */
+function codexError(stdout) {
+  const ev = lastEvent(stdout, "turn.failed", "error");
+  return ev?.error?.message ?? ev?.message;
 }
 
 if (require.main === module) main();

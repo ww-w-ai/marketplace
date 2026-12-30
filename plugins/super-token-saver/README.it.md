@@ -64,9 +64,9 @@ Per rimuovere 2.200 token nascosti dalle istruzioni git integrate di CC ([dettag
 
 ---
 
-## 🗜️ super-compact · Claude Code
+## 🗜️ super-compact · Claude Code & Codex
 
-Il riepilogo riporta la data degli scambi precedenti e lo stato di ogni richiesta. I messaggi successivi restano nella conversazione.
+Entrambi gli host preparano un riepilogo con la stessa regola vicino al proprio limite di compattazione. La cronologia datata dalla compattazione precedente include almeno cinque scambi, se disponibili entro il budget, dai più recenti. Messaggi e risultati degli strumenti non coperti restano disponibili; il riepilogo preparato viene usato una volta. Codex conserva anche il proprio riepilogo; senza preparazione usa quello, l'ultimo 5% testuale e la cronologia.
 
 ---
 

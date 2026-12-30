@@ -64,9 +64,9 @@ Untuk memangkas 2.200 token tersembunyi dari instruksi git bawaan CC ([detail](#
 
 ---
 
-## 🗜️ super-compact · Claude Code
+## 🗜️ super-compact · Claude Code & Codex
 
-Ringkasan mencatat tanggal percakapan sebelumnya dan status setiap permintaan. Pesan setelahnya tetap ada dalam percakapan.
+Kedua host menyiapkan ringkasan dengan aturan yang sama mendekati batas compaction masing-masing. Riwayat bertanggal sejak compaction sebelumnya mencakup setidaknya lima pertukaran jika tersedia dalam anggaran, yang terbaru lebih dahulu. Pesan dan hasil tool di luar ringkasan tetap ada; ringkasan siap dipakai sekali. Codex mempertahankan ringkasannya sendiri; jika persiapan tidak tersedia, ringkasan itu, 5% terakhir secara verbatim, dan riwayat digunakan.
 
 ---
 

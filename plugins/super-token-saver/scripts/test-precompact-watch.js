@@ -11,7 +11,8 @@
  * in the transcript is added once; 8 hooks crossing at the same moment start exactly one
  * preparation; a held marker is not re-armed until the context falls under half the threshold; a
  * failed preparation is retried up to 3 attempts; the fork and subagents never arm; the preparer
- * forks with --resume <sid> --fork-session --max-turns 1 and writes ready / failed.
+ * forks with --resume <sid> --fork-session --max-turns 1 and writes ready / failed; a marker of another
+ * version of the plugin is made again at the arm point and never waited for.
  *
  * Usage: node scripts/test-precompact-watch.js
  */
@@ -22,7 +23,9 @@ const path = require("path");
 const { spawn, spawnSync } = require("child_process");
 
 const W = require("./precompact-watch.js");
+// Synthetic sessions never inherit the test runner's Codex command line.
 const P = require("./precompact-prepare.js");
+const { version } = require("../.claude-plugin/plugin.json");
 const WATCH = path.join(__dirname, "precompact-watch.js");
 const PREPARE = path.join(__dirname, "precompact-prepare.js");
 
@@ -56,6 +59,9 @@ const usage = (input, read, write, out) => ({ input_tokens: input, cache_read_in
 const asst = (id, content, u) => ({ type: "assistant", message: { id, model: "claude-opus-5-5", role: "assistant", content, ...(u && { usage: u }) } });
 const user = (content) => ({ type: "user", message: { role: "user", content } });
 const toolResult = (id, text) => user([{ type: "tool_result", tool_use_id: id, content: text }]);
+/** A picture as the hook and the transcript hold it: a million characters and more, which the model does not pay by length. */
+const BASE64 = "A".repeat(3_700_000);
+const isOnePicture = (tokens) => tokens >= 2000 && tokens < 2100;
 
 {
   const rows = [
@@ -85,6 +91,10 @@ const toolResult = (id, text) => user([{ type: "tool_result", tool_use_id: id, c
   check("SessionStart hook_success is counted", after({ type: "hook_success", hookEvent: "SessionStart", hookName: "SessionStart:startup", content: "x".repeat(4000) }) > 1000);
   check("empty hook_success sends nothing", after({ type: "hook_success", hookEvent: "UserPromptSubmit", hookName: "UserPromptSubmit", content: "" }) === 0);
   check("already_read_file sends nothing", after({ type: "already_read_file", filename: "f", content: "x".repeat(4000) }) === 0);
+  const queued = after({ type: "queued_command", prompt: [{ type: "text", text: "look" }, { type: "image", source: { type: "base64", media_type: "image/png", data: BASE64 } }] });
+  check("a picture the person sends while Claude works counts by its flat price", isOnePicture(queued), String(queued));
+  const named = after({ type: "file", filename: "a.png", content: { type: "image", file: { base64: BASE64, type: "image/png", originalSize: 2_775_000 } } });
+  check("a picture named with @ counts by its flat price", isOnePicture(named), String(named));
 }
 
 // ── tail window ──
@@ -103,6 +113,21 @@ const toolResult = (id, text) => user([{ type: "tool_result", tool_use_id: id, c
   check("unwritten tool result is added", W.pendingToolTokens(input, []) === 100);
   check("written tool result is not added twice", W.pendingToolTokens(input, [toolResult("t5", "x")]) === 0);
   check("Stop adds nothing", W.pendingToolTokens({ hook_event_name: "Stop" }, []) === 0);
+  // The shapes that hold base64: FileReadOutput and BashOutput of the Agent SDK's sdk-tools.d.ts, a notebook's cell, blocks over MCP.
+  const pending = (tool_response) => W.pendingToolTokens({ ...input, tool_response }, []);
+  const picture = { type: "image", source: { type: "base64", media_type: "image/png", data: BASE64 } };
+  for (const [name, response] of [
+    ["Read of a picture", { type: "image", file: { base64: BASE64, type: "image/png", originalSize: 2_775_000 } }],
+    ["Read of a PDF", { type: "pdf", file: { filePath: "/a.pdf", base64: BASE64, originalSize: 2_775_000 } }],
+    ["Read of a notebook with a plot", { type: "notebook", file: { filePath: "/a.ipynb", cells: [{ cellType: "code", source: "plot()", outputs: [{ output_type: "display_data", image: { image_data: BASE64, media_type: "image/png" } }] }] } }],
+    ["Bash that prints a picture", { stdout: `data:image/png;base64,${BASE64}`, stderr: "", interrupted: false, isImage: true }],
+    ["a picture over MCP, Claude's block", [{ type: "text", text: "done" }, picture]],
+    ["a picture over MCP, the protocol's block", { content: [{ type: "image", data: BASE64, mimeType: "image/png" }] }],
+  ]) check(`${name} counts by its flat price`, isOnePicture(pending(response)), String(pending(response)));
+  const two = pending([picture, picture]);
+  check("two pictures count twice", two >= 4000 && two < 4100, String(two));
+  const plain = { stdout: "x".repeat(4000), stderr: "", interrupted: false, isImage: false };
+  check("a result without a picture counts by its JSON", pending(plain) === Math.round(JSON.stringify(plain).length / 4), String(pending(plain)));
 }
 
 // ── decide ──
@@ -121,6 +146,9 @@ const decide = (extra = {}, env = {}) => W.decide({ input: { ...stopInput, ...ex
 for (const [P, start] of [[367000, 330300], [300000, 270000], [167000, 137000], [40000, 20000], [undefined, Infinity], [0, Infinity]]) {
   check(`a threshold of ${P} starts the preparation at ${start}`, W.armPoint(P) === start, String(W.armPoint(P)));
 }
+writeTranscript(100000);
+const onPicture = decide({ hook_event_name: "PostToolUse", tool_use_id: "t5", tool_response: { type: "image", file: { base64: BASE64, type: "image/png", originalSize: 2_775_000 } } });
+check("a picture just read does not start the preparation at 100,000 tokens", onPicture === "below" && !fs.existsSync(marker) && launches === 0, `${onPicture}, launches ${launches}`);
 writeTranscript(Math.floor(0.9 * THRESHOLD) - 1);
 check("one token under 90% stays below", decide() === "below" && !fs.existsSync(marker) && launches === 0);
 writeTranscript(Math.ceil(0.9 * THRESHOLD));
@@ -129,7 +157,7 @@ check("a later call is held", decide() === "held" && launches === 1);
 check("the fork never arms", decide({}, { SUPER_COMPACT_FORK: "1" }) === "skip:fork");
 check("a subagent hook never arms", decide({ agent_id: "a1" }) === "skip:subagent");
 
-fs.writeFileSync(marker, JSON.stringify({ status: "ready", attempts: 1, armedAt: Date.now() }));
+fs.writeFileSync(marker, JSON.stringify({ version, status: "ready", attempts: 1, armedAt: Date.now() }));
 writeTranscript(Math.floor(0.7 * THRESHOLD));
 check("between half and 90% a ready marker is kept", decide() === "below" && fs.existsSync(marker));
 writeTranscript(Math.floor(0.3 * THRESHOLD));
@@ -141,21 +169,66 @@ check("a marker a compaction used clears however much came back", decide() === "
 writeTranscript(Math.ceil(0.96 * THRESHOLD));
 check("the next crossing arms again", decide() === "armed" && launches === 2);
 
-fs.writeFileSync(marker, JSON.stringify({ status: "failed", attempts: 1, armedAt: Date.now() }));
+fs.writeFileSync(marker, JSON.stringify({ version, status: "failed", attempts: 1, armedAt: Date.now() }));
 check("a failed preparation is retried", decide() === "retried" && launches === 3 && JSON.parse(fs.readFileSync(marker, "utf8")).attempts === 2);
-fs.writeFileSync(marker, JSON.stringify({ status: "failed", attempts: 2, armedAt: 5, durationMs: 7, reason: "second", failures: [{ reason: "first" }] }));
+fs.writeFileSync(marker, JSON.stringify({ version, status: "failed", attempts: 2, armedAt: 5, durationMs: 7, reason: "second", failures: [{ reason: "first" }] }));
 decide();
 check("the reasons of the failed attempts are kept", JSON.stringify(JSON.parse(fs.readFileSync(marker, "utf8")).failures) === JSON.stringify([{ reason: "first" }, { reason: "second", armedAt: 5, durationMs: 7 }]));
 launches--;
-fs.writeFileSync(marker, JSON.stringify({ status: "failed", attempts: 3, armedAt: Date.now() }));
+fs.writeFileSync(marker, JSON.stringify({ version, status: "failed", attempts: 3, armedAt: Date.now() }));
 check("no retry after 3 attempts", decide() === "held" && launches === 3);
-fs.writeFileSync(marker, JSON.stringify({ status: "failed", attempts: 1, armedAt: Date.now(), retry: false }));
+fs.writeFileSync(marker, JSON.stringify({ version, status: "failed", attempts: 1, armedAt: Date.now(), retry: false }));
 check("a failure marked retry:false is not retried", decide() === "held" && launches === 3);
-fs.writeFileSync(marker, JSON.stringify({ status: "running", attempts: 1, armedAt: Date.now() - 16 * 60_000 }));
+fs.writeFileSync(marker, JSON.stringify({ version, status: "running", attempts: 1, armedAt: Date.now() - 16 * 60_000 }));
 check("a running marker older than 15 minutes is retried", decide() === "retried" && launches === 4);
-fs.writeFileSync(marker, JSON.stringify({ status: "running", attempts: 1, armedAt: Date.now(), pid: Number(spawnSync(process.execPath, ["-p", "process.pid"], { encoding: "utf8" }).stdout) }));
+fs.writeFileSync(marker, JSON.stringify({ version, status: "running", attempts: 1, armedAt: Date.now(), pid: Number(spawnSync(process.execPath, ["-p", "process.pid"], { encoding: "utf8" }).stdout) }));
 check("a running marker whose process is gone is retried at once", decide() === "retried" && launches === 5);
 launches = 4;
+
+// ── a marker another version of the plugin left, or one from before the stamp ──
+{
+  const sid = "88888888-2222-3333-4444-555555555555";
+  const file = path.join(ROOT, "version.jsonl");
+  const own = W.markerPath(HOME, sid);
+  const read = () => JSON.parse(fs.readFileSync(own, "utf8"));
+  const started = [];
+  const at = (tokens) => {
+    fs.writeFileSync(file, [user("go"), asst("mv", [{ type: "text", text: "" }], usage(0, tokens, 0, 0))].map((r) => JSON.stringify(r)).join("\n") + "\n");
+    return W.decide({ input: { ...stopInput, session_id: sid, transcript_path: file }, env: {}, home: HOME, now: Date.now(), launch: (a) => started.push(a) });
+  };
+  const start = Math.ceil(0.9 * THRESHOLD);
+  const left = { "one from before the stamp": undefined, "an older version": "3.9.7", "a newer version": "99.0.0" };
+  for (const [name, stamp] of Object.entries(left)) {
+    for (const marker of [
+      { status: "ready", summary: "OLD", coveredLine: 1 },
+      { status: "running", pid: process.pid },
+      { status: "failed", attempts: 3, failures: [{ reason: "x" }] },
+      { status: "failed", attempts: 1, retry: false },
+    ]) {
+      fs.writeFileSync(own, JSON.stringify({ version: stamp, attempts: 1, armedAt: Date.now(), transcript: file, ...marker }));
+      started.length = 0;
+      const early = at(start - 10_000);
+      check(`${name}, ${marker.status}: nothing starts before the start point`, early === "below" && started.length === 0, early);
+      const now = at(start);
+      const m = read();
+      check(`${name}, ${marker.status}: made again at the start point, once, with a count of its own`,
+        now === "armed" && started.length === 1 && m.status === "running" && m.version === version && m.attempts === 1 && m.summary === undefined && at(start) === "held" && started.length === 1,
+        `${now} ${JSON.stringify(m)}`);
+    }
+  }
+  // The preparation of the old version goes on beside the new one; what it writes in the end must not stand.
+  fs.writeFileSync(own, JSON.stringify({ version: "3.9.7", status: "ready", summary: "LATE", armedAt: Date.now(), transcript: file }));
+  check("a late summary of the old version is made again", at(start) === "armed" && read().summary === undefined);
+  // Two versions working on one session at the same time would replace each other's marker at every tool call.
+  fs.rmSync(own);
+  at(start);
+  started.length = 0;
+  for (let i = 0; i < 10; i++) {
+    fs.writeFileSync(own, JSON.stringify({ ...read(), version: "99.0.0" }));
+    at(start);
+  }
+  check("two versions at work on one session stop replacing each other's marker", started.length === W.MAX_ATTEMPTS, `${started.length} started`);
+}
 
 // ── the engine's own threshold, written by the module ──
 {
@@ -184,14 +257,14 @@ launches = 4;
   };
   fs.writeFileSync(W.markerPath(HOME, sid), JSON.stringify({ status: "consumed", consumedAt: Date.now() }));
   check("a used marker never holds the next summary back, however full the context is", big([]) === "armed");
-  fs.writeFileSync(W.markerPath(HOME, sid), JSON.stringify({ status: "ready", armedAt: 5, transcript: file }));
+  fs.writeFileSync(W.markerPath(HOME, sid), JSON.stringify({ version, status: "ready", armedAt: 5, transcript: file }));
   check("a summary older than the last compaction is not kept", big([{ type: "system", subtype: "compact_boundary", timestamp: new Date().toISOString(), compactMetadata: {} }]) === "armed");
-  fs.writeFileSync(W.markerPath(HOME, sid), JSON.stringify({ status: "ready", armedAt: Date.now() + 9e5, transcript: "/elsewhere/projects/p/s.jsonl" }));
+  fs.writeFileSync(W.markerPath(HOME, sid), JSON.stringify({ version, status: "ready", armedAt: Date.now() + 9e5, transcript: "/elsewhere/projects/p/s.jsonl" }));
   check("a summary made from another environment's transcript is not kept", big([]) === "armed");
   check("the transcript the hook named is recorded for the line lookup", JSON.parse(fs.readFileSync(W.seenPath(HOME, sid), "utf8")).transcript === file);
 }
 
-fs.writeFileSync(marker, JSON.stringify({ status: "running", attempts: 1, armedAt: Date.now() }));
+fs.writeFileSync(marker, JSON.stringify({ version, status: "running", attempts: 1, armedAt: Date.now() }));
 writeTranscript(Math.floor(0.3 * THRESHOLD));
 check("a running marker is never cleared", decide() === "below" && fs.existsSync(marker));
 
@@ -330,14 +403,14 @@ const out = { verbose: [...verbose, result], noresult: verbose }[process.env.FAK
 process.stdout.write(JSON.stringify(out));`);
   fs.chmodSync(fake, 0o755);
   writeTranscript(500000);
-  fs.writeFileSync(marker, JSON.stringify({ status: "running", attempts: 1, armedAt: 1 }));
+  fs.writeFileSync(marker, JSON.stringify({ version, status: "running", attempts: 1, armedAt: 1 }));
   spawnSync(process.execPath, [PREPARE, SID, TRANSCRIPT, CWD, marker], { env: { ...process.env, SUPER_COMPACT_CLAUDE: fake } });
   const ready = JSON.parse(fs.readFileSync(marker, "utf8"));
   const args = JSON.parse(fs.readFileSync(argsLog, "utf8"));
   check("fork args: --resume <sid> --fork-session, json, one turn",
     args[0] === "-p" && args.includes("--fork-session") && args[args.indexOf("--resume") + 1] === SID && args[args.indexOf("--max-turns") + 1] === "1" && args[args.indexOf("--output-format") + 1] === "json");
   check("ready marker carries summary, lastSeen, coveredLine and keeps attempts",
-    ready.status === "ready" && ready.summary === "## A\nold\n## B\nnew" && ready.lastSeen === "the last line" && ready.coveredLine === 2 && ready.attempts === 1 && ready.cacheReadTokens === 360000,
+    ready.status === "ready" && ready.version === version && ready.summary === "## A\nold\n## B\nnew" && ready.lastSeen === "the last line" && ready.coveredLine === 2 && ready.attempts === 1 && ready.cacheReadTokens === 360000,
     JSON.stringify(ready));
   spawnSync(process.execPath, [PREPARE, SID, TRANSCRIPT, CWD, marker], { env: { ...process.env, SUPER_COMPACT_CLAUDE: fake, FAKE_FAIL: "1" } });
   const failed = JSON.parse(fs.readFileSync(marker, "utf8"));
@@ -361,10 +434,11 @@ process.stdout.write(JSON.stringify(out));`);
   const CHOME = path.join(ROOT, "codex-home");
   fs.mkdirSync(CHOME, { recursive: true });
   const sid = "01a188af-0000-7000-8000-000000000001";
-  const rollout = path.join(ROOT, "rollout.jsonl");
+  const rollout = path.join(CHOME, "sessions", "rollout.jsonl");
+  fs.mkdirSync(path.dirname(rollout), { recursive: true });
   const tokenCount = (input, output) => ({ type: "event_msg", payload: { type: "token_count", info: { last_token_usage: { input_tokens: input, output_tokens: output }, model_context_window: 828400 } } });
   const writeRollout = (input) => fs.writeFileSync(rollout, [
-    { timestamp: "t", ordinal: 0, type: "session_meta", payload: { id: sid, session_id: sid } },
+    { timestamp: "t", ordinal: 0, type: "session_meta", payload: { id: sid, session_id: sid, model_provider: "openai", originator: "codex-tui" } },
     { type: "turn_context", payload: { model: "gpt-6-astra" } },
     tokenCount(input, 500),
     tokenCount(0, 0),
@@ -376,15 +450,16 @@ process.stdout.write(JSON.stringify(out));`);
   check("Codex context = the last non-empty token_count", m.tokens === 100500 && m.model === "gpt-6-astra" && m.window === 828400, JSON.stringify(m));
 
   fs.writeFileSync(path.join(CHOME, "config.toml"), 'model = "x"\nmodel_auto_compact_token_limit = 479600\n[profiles.big]\nmodel_auto_compact_token_limit = 9\n');
-  check("the threshold is the top-level model_auto_compact_token_limit", W.codexThreshold({ CODEX_HOME: CHOME }, HOME, 828400).threshold === 479600);
+  const point = () => require("./lib/codex-limit.js").codexPoint({ env: { CODEX_HOME: CHOME }, home: HOME, transcript: rollout, window: 828400, launch: {} }).threshold;
+  check("the threshold is the top-level model_auto_compact_token_limit", point() === 479600);
   fs.writeFileSync(path.join(CHOME, "config.toml"), 'model = "x"\n');
-  check("without it, 90% of the model window", W.codexThreshold({ CODEX_HOME: CHOME }, HOME, 828400).threshold === 745560);
+  check("without it, 90% of the full window (the rollout reports 95% of it)", point() === 784800);
 
   fs.writeFileSync(path.join(CHOME, "config.toml"), "model_auto_compact_token_limit = 479600\n");
   const codexMarker = W.markerPath(HOME, sid);
   fs.rmSync(codexMarker, { force: true });
   const hosts = [];
-  const run = () => W.decide({ input: { hook_event_name: "PostToolUse", session_id: sid, transcript_path: rollout, cwd: CWD }, env: { CODEX_HOME: CHOME }, home: HOME, now: Date.now(), launch: (a) => hosts.push(a.host) });
+  const run = () => W.decide({ readLaunch: () => ({}), input: { hook_event_name: "PostToolUse", session_id: sid, transcript_path: rollout, cwd: CWD }, env: { CODEX_HOME: CHOME }, home: HOME, now: Date.now(), launch: (a) => hosts.push(a.host) });
   writeRollout(Math.floor(0.9 * 479600) - 600);
   check("a Codex session under 90% stays below", run() === "below");
   writeRollout(Math.ceil(0.9 * 479600));
@@ -399,8 +474,16 @@ if (process.env.FAKE_FAIL === "1") { process.stderr.write("boom"); process.exit(
 require("fs").writeFileSync(args[args.indexOf("-o") + 1], "## A\\nold\\n## B\\nnew\\nLAST SEEN: the last line\\n");
 process.stdout.write(JSON.stringify({ type: "turn.completed", usage: { input_tokens: 61820, cached_input_tokens: 60000 } }) + "\\n");`);
   fs.chmodSync(fake, 0o755);
-  fs.writeFileSync(codexMarker, JSON.stringify({ status: "running", attempts: 1, armedAt: 1 }));
-  spawnSync(process.execPath, [PREPARE, sid, rollout, CWD, codexMarker, "codex"], { env: { ...process.env, SUPER_COMPACT_CODEX: fake } });
+  const { address } = require("./lib/codex-fork.js").providerAddress({ env: { CODEX_HOME: CHOME }, home: HOME, provider: "openai" });
+  /** The preparation for a session whose Codex, a process of its own, was started with `env`. */
+  const prepare = (env = {}) => {
+    const codex = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore", env: { ...process.env, CODEX_HOME: CHOME, ...env } });
+    const { pid } = codex;
+    fs.writeFileSync(codexMarker, JSON.stringify({ version, status: "running", attempts: 1, armedAt: 1, launch: { isRead: true, pid, start: { pid, address } } }));
+    spawnSync(process.execPath, [PREPARE, sid, rollout, CWD, codexMarker, "codex"], { env: { ...process.env, SUPER_COMPACT_CODEX: fake } });
+    codex.kill("SIGKILL");
+  };
+  prepare();
   const ready = JSON.parse(fs.readFileSync(codexMarker, "utf8"));
   const args = JSON.parse(fs.readFileSync(argsLog, "utf8"));
   const forkAt = args.indexOf("fork");
@@ -411,7 +494,7 @@ process.stdout.write(JSON.stringify({ type: "turn.completed", usage: { input_tok
     ready.status === "ready" && ready.summary === "## A\nold\n## B\nnew" && ready.host === "codex" && ready.cacheReadTokens === 60000 && Number.isInteger(ready.pid),
     JSON.stringify(ready));
   check("the reply file is removed", !fs.readdirSync(path.dirname(codexMarker)).some((f) => f.includes("codex-reply")));
-  spawnSync(process.execPath, [PREPARE, sid, rollout, CWD, codexMarker, "codex"], { env: { ...process.env, SUPER_COMPACT_CODEX: fake, FAKE_FAIL: "1" } });
+  prepare({ FAKE_FAIL: "1" });
   const failed = JSON.parse(fs.readFileSync(codexMarker, "utf8"));
   check("a failed codex fork writes failed with its reason", failed.status === "failed" && failed.reason === "boom", JSON.stringify(failed));
 }
@@ -423,19 +506,27 @@ process.stdout.write(JSON.stringify({ type: "turn.completed", usage: { input_tok
   const waitMarker = path.join(ROOT, "wait.prepared.json");
   const gone = spawnSync(process.execPath, ["-e", "process.stdout.write(String(process.pid))"], { encoding: "utf8" });
   const deadPid = Number(gone.stdout);
-  fs.writeFileSync(waitMarker, JSON.stringify({ status: "running", pid: process.pid }));
+  fs.writeFileSync(waitMarker, JSON.stringify({ version, status: "running", pid: process.pid }));
   check("a running marker whose process is alive is still running", Wt.state(waitMarker) === "running");
-  fs.writeFileSync(waitMarker, JSON.stringify({ status: "running", pid: deadPid }));
+  fs.writeFileSync(waitMarker, JSON.stringify({ version, status: "running", pid: deadPid }));
   check("a running marker whose process is gone is dead", Wt.state(waitMarker) === "dead");
   const t0 = Date.now();
-  fs.writeFileSync(waitMarker, JSON.stringify({ status: "running", pid: deadPid }));
+  fs.writeFileSync(waitMarker, JSON.stringify({ version, status: "running", pid: deadPid }));
   const out = spawnSync(process.execPath, [WAIT, waitMarker], { encoding: "utf8" }).stdout.trim();
   check("the wait ends at once on a dead preparation", out === "dead" && Date.now() - t0 < 5_000, `${out} after ${Date.now() - t0} ms`);
+  for (const stamp of [undefined, "3.9.7"]) {
+    fs.writeFileSync(waitMarker, JSON.stringify({ version: stamp, status: "running", pid: process.pid, armedAt: Date.now() }));
+    const t = Date.now();
+    const said = spawnSync(process.execPath, [WAIT, waitMarker], { encoding: "utf8", timeout: 4_000 }).stdout.trim();
+    check(`a preparation still running from another version (${stamp ?? "no stamp"}) is not waited for`, said === "other-version" && Date.now() - t < 3_000, `${said} after ${Date.now() - t} ms`);
+  }
   const now = 1_000_000_000;
   check("a running preparation is waited for up to 5 minutes", Wt.waitBudgetMs(now - 60_000, now) === 5 * 60_000 && Wt.waitBudgetMs(undefined, now) === 5 * 60_000);
   check("never past its fork's own timeout since arming", Wt.waitBudgetMs(now - 9 * 60_000, now) === 75_000 && Wt.waitBudgetMs(now - 20 * 60_000, now) === 0);
   const claim = () => JSON.parse(spawnSync(process.execPath, [WAIT, waitMarker, "--claim"], { encoding: "utf8" }).stdout);
-  const ready = { status: "ready", summary: "read once", coveredLine: 9, armedAt: 123 };
+  fs.writeFileSync(waitMarker, JSON.stringify({ version: "old", status: "ready", summary: "never" }));
+  check("a module claim cannot expose an earlier plugin's summary", claim().status === "other-version" && Wt.state(waitMarker) === "consumed");
+  const ready = { version, status: "ready", summary: "read once", coveredLine: 9, armedAt: 123 };
   fs.writeFileSync(waitMarker, JSON.stringify(ready));
   check("the first reader receives the ready summary", claim().summary === ready.summary);
   check("even if that reader stops, no second reader can restore it", Wt.state(waitMarker) === "consumed" && !claim().summary);

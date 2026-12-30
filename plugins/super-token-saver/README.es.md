@@ -64,9 +64,9 @@ Para eliminar 2.200 tokens ocultos de las instrucciones git integradas de CC ([d
 
 ---
 
-## 🗜️ super-compact · Claude Code
+## 🗜️ super-compact · Claude Code & Codex
 
-El resumen incluye los intercambios anteriores con su fecha y el estado de cada solicitud. Los mensajes posteriores siguen en la conversación.
+Ambos entornos preparan un resumen con la misma regla cerca de su propio límite de compactación. El historial fechado desde la compactación anterior incluye al menos cinco intercambios si están disponibles y caben en el presupuesto, con los más recientes primero. Se conservan los mensajes y resultados de herramientas no cubiertos; el resumen preparado se usa una vez. Codex conserva su propio resumen y, si no hay preparación, usa ese resumen, el último 5 % literal y el historial.
 
 ---
 

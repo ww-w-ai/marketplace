@@ -65,9 +65,9 @@ Om 2.200 verborgen tokens te verwijderen uit de ingebouwde git-instructies van C
 ---
 
 
-## 🗜️ super-compact · Claude Code
+## 🗜️ super-compact · Claude Code & Codex
 
-De samenvatting vermeldt de datum van eerdere berichten en de status van elk verzoek. Latere berichten blijven in het gesprek.
+Beide hosts bereiden volgens dezelfde regel een samenvatting voor bij hun eigen compactielimiet. De gedateerde geschiedenis sinds de vorige compactie bevat waar beschikbaar en binnen het budget minstens vijf uitwisselingen, nieuwste eerst. Niet opgenomen berichten en toolresultaten blijven bewaard; de voorbereide samenvatting wordt eenmaal gebruikt. Codex behoudt ook zijn eigen samenvatting; zonder voorbereiding worden die, de laatste 5% letterlijk en de geschiedenis gebruikt.
 
 ---
 

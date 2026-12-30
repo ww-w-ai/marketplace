@@ -64,9 +64,9 @@ Untuk memangkas 2,200 token tersembunyi dari arahan git terbina dalam CC ([butir
 
 ---
 
-## 🗜️ super-compact · Claude Code
+## 🗜️ super-compact · Claude Code & Codex
 
-Ringkasan mencatat tarikh perbualan terdahulu dan status setiap permintaan. Mesej selepas itu kekal dalam perbualan.
+Kedua-dua hos menyediakan ringkasan dengan peraturan yang sama apabila menghampiri had pemadatan masing-masing. Sejarah bertarikh sejak pemadatan sebelumnya merangkumi sekurang-kurangnya lima pertukaran jika tersedia dalam bajet, yang terbaru dahulu. Mesej dan hasil alat yang tidak diliputi kekal; ringkasan yang disediakan digunakan sekali. Codex mengekalkan ringkasannya sendiri; jika persediaan tiada, ringkasan itu, 5% terakhir secara verbatim dan sejarah digunakan.
 
 ---
 

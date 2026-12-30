@@ -64,9 +64,9 @@ Pour supprimer 2 200 tokens cachés des instructions git intégrées de CC ([dé
 
 ---
 
-## 🗜️ super-compact · Claude Code
+## 🗜️ super-compact · Claude Code & Codex
 
-Le résumé indique la date des échanges précédents et l’état de chaque demande. Les messages suivants restent dans la conversation.
+Les deux environnements préparent un résumé selon la même règle près de leur propre limite de compactage. L'historique daté depuis le compactage précédent comprend au moins cinq échanges lorsqu'ils sont disponibles et tiennent dans le budget, les plus récents d'abord. Les messages et résultats d'outils non couverts restent présents ; le résumé préparé est utilisé une fois. Codex garde son propre résumé ; sans préparation, il utilise celui-ci, les 5 % les plus récents mot pour mot et l'historique.
 
 ---
 

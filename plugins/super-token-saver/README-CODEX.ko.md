@@ -68,11 +68,9 @@ codex plugin marketplace upgrade ww-w-ai
 
 ## 압축 뒤에는 시키지 않아도 되살린다
 
-호스트가 스스로 압축하면, 플러그인의 압축 후 훅이 사용자가 무엇을 입력하기 전에 잘려 나간 턴을
-되돌려 놓는다. 사용자의 턴, 모델의 답변, 팀메이트 메시지와 서브에이전트 알림을 원문 그대로 넣고
-도구 호출만 뺀다. 세션마다 원장을 쌓아 두므로, 압축이 여러 번 일어나거나 같은 프로젝트의 세션이
-여러 개 이어져도 그 전 턴들이 접힌 형태로 토큰 예산 안에서 따라온다. 모든 줄에 원본 rollout 을
-가리키는 `L{n}` 표시가 남는다.
+Claude Code와 Codex는 각자의 압축 한도에 가까워지면 같은 규칙으로 요약을 준비한다. 이전 압축 이후의 날짜별 기록에는 예산 안에서 가능한 경우 최소 다섯 번의 문답이 최신순으로 들어간다. 요약에 포함되지 않은 메시지와 도구 결과는 그대로 남고, 준비된 요약은 한 번 사용한다.
+
+Codex 자체 요약도 남는다. 준비된 요약이 없으면 자체 요약과 최근 5%의 원문, 이전 대화 기록을 사용한다. 전체 세션 기록은 디스크에 남는다.
 
 `/s-continue` 는 사용자의 메시지와 모델의 답변을 글자 하나 바꾸지 않고 되살리고, 도구 호출은 뺀다.
 한 번에 복원하는 양은 약 100K 토큰이다. 대화가 그보다 길면 오래된 메시지는 앞부분만 남고, 더
@@ -90,8 +88,8 @@ codex plugin marketplace upgrade ww-w-ai
 
 Apache-2.0. [LICENSE](./LICENSE)를 참고.
 
-## Antigravity · 3.10.3
+## Antigravity · 3.11.0
 
 공개 예시는 가상 데이터입니다. Claude Code와 Codex의 기록을 다루는 4개 스킬을 제공합니다. Antigravity 자체 전사나 자동 훅은 지원하지 않습니다.
 
-[Antigravity ZIP](https://github.com/ww-w-ai/super-token-saver/releases/download/v3.10.3/super-token-saver-antigravity.zip) · [Install and verify](https://github.com/ww-w-ai/marketplace#antigravity)
+[Antigravity ZIP](https://github.com/ww-w-ai/super-token-saver/releases/download/v3.11.0/super-token-saver-antigravity.zip) · [Install and verify](https://github.com/ww-w-ai/marketplace#antigravity)

@@ -64,9 +64,9 @@ Hoạt động tự động sau khi cài đặt. Không cần cấu hình. Yêu 
 
 ---
 
-## 🗜️ super-compact · Claude Code
+## 🗜️ super-compact · Claude Code & Codex
 
-Bản tóm tắt ghi ngày của các trao đổi trước và trạng thái của từng yêu cầu. Các tin nhắn sau đó vẫn ở trong cuộc trò chuyện.
+Cả hai host chuẩn bị bản tóm tắt theo cùng quy tắc khi gần giới hạn nén riêng. Lịch sử có ngày từ lần nén trước gồm ít nhất năm lượt trao đổi nếu có và nằm trong ngân sách, mới nhất trước. Tin nhắn và kết quả công cụ chưa được tóm tắt vẫn được giữ; bản chuẩn bị được dùng một lần. Codex cũng giữ bản tóm tắt riêng; nếu không có bản chuẩn bị, hệ thống dùng bản đó, 5% cuối nguyên văn và lịch sử.
 
 ---
 

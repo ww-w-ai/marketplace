@@ -13,10 +13,11 @@
  * writes its pid when it starts, so a marker still "running" without a process will never finish);
  * WAIT_CAP_MS, about twice the 90-180 s a preparation normally takes; or the fork's own timeout
  * (FORK_TIMEOUT_MS in precompact-prepare.js) since the marker was armed, plus a margin for writing
- * the file. Abandoning a running preparation means a fresh summary request at full price instead.
+ * the file. Abandoning a running preparation means a fresh summary request at full price instead. One of
+ * another version of the plugin is not waited for: its summary would not be used (lib/plugin-version.js).
  *
  * Usage: node precompact-wait.js <markerPath>      prints "ready", "failed", "dead", "running"
- *                                                  (timed out), "absent", "consumed"
+ *                                                  (timed out), "absent", "consumed", "other-version"
  *        node precompact-wait.js <markerPath> --claim   prints the claimed marker as JSON
  *        node precompact-wait.js --hook             PreCompact hook; prints nothing
  * Always exits 0: a failed wait must never block compaction.
@@ -25,6 +26,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { isOwn } = require("./lib/plugin-version.js");
 
 const POLL_MS = 1_000;
 const WAIT_CAP_MS = 5 * 60_000;
@@ -55,6 +57,7 @@ function state(marker) {
   const m = readMarker(marker);
   if (!m) return "absent";
   const status = m.status ?? "absent";
+  if (status === "running" && !isOwn(m)) return "other-version";
   if (status === "running" && Number.isInteger(m.pid) && !alive(m.pid)) return "dead";
   return status;
 }
@@ -84,10 +87,11 @@ function waitFor(marker) {
  * acquiring it: another reader may already have renamed its file over the marker. Only return
  * the summary after the atomic replacement, even when the caller later falls back to core.
  */
-function claimPrepared(marker) {
+function claimPrepared(marker, transcript) {
   if (!marker) return undefined;
   const m = readMarker(marker);
   if (m?.status !== "ready") return m;
+  if (transcript && m.transcript && m.transcript !== transcript) return undefined;
   const tmp = `${marker}.consume-${Number.isSafeInteger(m.armedAt) ? m.armedAt : 0}`;
   try {
     fs.writeFileSync(tmp, JSON.stringify({ status: "consumed", consumedAt: Date.now() }), { flag: "wx" });
@@ -100,7 +104,7 @@ function claimPrepared(marker) {
     return undefined;
   }
   fs.renameSync(tmp, marker);
-  return m;
+  return isOwn(m) ? m : { status: "other-version" };
 }
 
 function hookMarker() {

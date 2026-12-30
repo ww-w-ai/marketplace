@@ -64,9 +64,9 @@ Um 2.200 versteckte Tokens aus CCs eingebauten Git-Anweisungen zu entfernen ([De
 
 ---
 
-## 🗜️ super-compact · Claude Code
+## 🗜️ super-compact · Claude Code & Codex
 
-Frühere Beiträge erscheinen mit Datum und Bearbeitungsstand in der Zusammenfassung. Neuere Nachrichten bleiben im Gespräch.
+Beide Hosts bereiten nach derselben Regel nahe ihrer jeweiligen Komprimierungsgrenze eine Zusammenfassung vor. Die datierte Historie seit der letzten Komprimierung enthält, soweit verfügbar und im Budget, mindestens fünf Austausche, die neuesten zuerst. Nicht erfasste Nachrichten und Werkzeugergebnisse bleiben erhalten; die vorbereitete Zusammenfassung wird einmal verwendet. Codex behält seine eigene Zusammenfassung; fehlt die Vorbereitung, werden diese, die letzten 5 % im Wortlaut und die Historie verwendet.
 
 ---
 

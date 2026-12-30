@@ -68,11 +68,9 @@ codex plugin marketplace upgrade ww-w-ai
 
 ## Restored after compaction, without being asked
 
-When the host compacts on its own, the plugin's after-compact hook puts the dropped turns back
-before you type anything: your turns, the model's replies, teammate messages and subagent notices,
-verbatim, with only tool calls left out. It keeps a per-session ledger, so a run that spans several
-compactions — or several sessions of the same project — carries its earlier turns forward, folded,
-within a token budget. Every line keeps its `L{n}` marker into the original rollout.
+Both Claude Code and Codex prepare a summary under the same rule as each approaches its own compaction limit. The dated history covers exchanges since the previous compaction, reaching back at least five when available within budget, newest first. Messages and tool results outside the summary remain intact; a prepared summary is used once.
+
+Codex keeps its native summary too. If preparation is unavailable, it uses the native summary, the last 5% verbatim and the history. The full session record remains on disk.
 
 `/s-continue` brings back your messages and the model's replies word for word, without the tool calls.
 One restore holds about 100K tokens: in a longer conversation the oldest messages keep only their
@@ -90,8 +88,8 @@ The skill names are the same on both hosts, so a command you learn in one works 
 
 Apache-2.0. See [LICENSE](./LICENSE).
 
-## Antigravity · 3.10.3
+## Antigravity · 3.11.0
 
 Includes s-compact, s-continue, usage-view and report-limit for Claude Code and Codex data. No native Antigravity transcript parser, hooks or status-line installer.
 
-[Antigravity ZIP](https://github.com/ww-w-ai/super-token-saver/releases/download/v3.10.3/super-token-saver-antigravity.zip) · [Install and verify](https://github.com/ww-w-ai/marketplace#antigravity)
+[Antigravity ZIP](https://github.com/ww-w-ai/super-token-saver/releases/download/v3.11.0/super-token-saver-antigravity.zip) · [Install and verify](https://github.com/ww-w-ai/marketplace#antigravity)

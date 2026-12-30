@@ -64,9 +64,9 @@ Para remover 2.200 tokens ocultos das instruções git integradas do CC ([detalh
 
 ---
 
-## 🗜️ super-compact · Claude Code
+## 🗜️ super-compact · Claude Code & Codex
 
-O resumo registra a data das conversas anteriores e o estado de cada pedido. As mensagens posteriores continuam na conversa.
+Os dois hosts preparam um resumo pela mesma regra perto de seus próprios limites de compactação. O histórico datado desde a compactação anterior inclui ao menos cinco trocas, quando disponíveis e dentro do orçamento, das mais recentes para as mais antigas. Mensagens e resultados de ferramentas não cobertos permanecem; o resumo preparado é usado uma vez. O Codex também mantém seu próprio resumo; sem preparação, usa esse resumo, os últimos 5% literalmente e o histórico.
 
 ---
 
