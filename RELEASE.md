@@ -20,7 +20,7 @@ Claude Code can already show the new version while Codex, the tag and the Releas
 4. **Version bump** in every version file, committed as `Release X.Y.Z`. super-video-agent: `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `skills/super-video-agent/package.json`, `skills/super-video-agent/package-lock.json` (2 places). Stage by path; leave other sessions' uncommitted files alone. If the READMEs or docs changed what users see, commit them before this step.
 5. **Annotated tag** on that commit, pushed with main: `git -C <src> tag -a vX.Y.Z -m "X.Y.Z — <summary>" <commit>`, then `git -C <src> push origin main vX.Y.Z`. Never a lightweight tag.
 6. **GitHub Release**, marked latest, with notes written for users (sections by area, one bullet per change, from the commits and `docs/evolution/ledger.md`): `gh release create vX.Y.Z -R <owner/repo> --verify-tag --latest -t "X.Y.Z — <summary>" -F <notes.md>`.
-7. **Marketplace.** In this repository: `git pull --ff-only`, then `python3 scripts/release.py sync <plugin> <src> --version X.Y.Z` (copies the tag's files, force-adds ignored ones, bumps `marketplace.json`, stages). Review `git diff --cached --stat`, commit `Publish <plugin> X.Y.Z for Claude Code and Codex`, push.
+7. **Marketplace.** In this repository: `git pull --ff-only`, then `python3 scripts/release.py sync <plugin> <src> --version X.Y.Z` (copies the tag's files but the top-level names in its `LEFT_OUT`, force-adds ignored ones, bumps `marketplace.json`, stages). A new top-level file or folder that must not ship is added to that list first. After a change of the script run `python3 scripts/test_release.py`. Review `git diff --cached --stat`, commit `Publish <plugin> X.Y.Z for Claude Code and Codex`, push.
 8. **Local installs.**
    - Claude Code: `claude plugin marketplace update ww-w-ai`, then `claude plugin update <plugin>@ww-w-ai --scope user` and `--scope project`. A restart applies it.
    - Codex: `codex plugin marketplace upgrade ww-w-ai`, then `codex plugin add <plugin>@ww-w-ai`.
@@ -36,6 +36,7 @@ Claude Code can already show the new version while Codex, the tag and the Releas
 | Test audio dropped from the Codex copy by `*.wav` in its `.gitignore` | 1.11.0–1.22.0 | sync force-adds; check: Codex copy matches |
 | Never published to the marketplace | 1.9.0 (folded into 1.10.0) | check: marketplace version |
 | Local Codex install left old | 1.23.0 | check `--local` |
+| New files outside `skills/` missing from the Codex copy (super-token-saver) | copied by hand | sync ships every file but those in `LEFT_OUT`; check: Codex copy matches |
 
 ## Antigravity packages
 
