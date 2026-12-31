@@ -50,6 +50,13 @@ def tree(repo, ref, prefix=""):
     return set(out.splitlines())
 
 
+def blobs(repo, ref, prefix=""):
+    """Path (without the prefix) -> content id. The same content has the same id in every repository."""
+    out = git(repo, "ls-tree", "-r", "-z", ref, "--", prefix or ".").stdout.decode()
+    rows = (row.split("\t", 1) for row in out.split("\0") if row)
+    return {path[len(prefix):]: head.split()[2] for head, path in rows}
+
+
 def report(ok, text):
     print(("PASS " if ok else "FAIL ") + text)
     if not ok:
@@ -107,8 +114,8 @@ def check(plugin, repo, version, local):
 
     ref = tag if tagged else "origin/main"
     wanted, extra = expected_files(repo, ref, plugin)
-    stale = sorted(f for f in wanted
-                   if show(repo, ref, f) != show(MARKET, "origin/main", f"plugins/{plugin}/{f}"))
+    shipped, copied = blobs(repo, ref), blobs(MARKET, "origin/main", f"plugins/{plugin}/")
+    stale = sorted(f for f in wanted if shipped[f] != copied.get(f))
     report(not stale, f"Codex copy matches {ref}: {len(stale)} files differ or are missing")
     for f in stale[:15]:
         print(f"       {f}")
