@@ -21,11 +21,11 @@
     },
     {
       "name": "super-token-saver",
-      "version": "3.11.0",
+      "version": "3.11.1",
       "description": "Resume existing Claude Code and Codex projects and inspect usage.",
       "source": {
-        "url": "https://github.com/ww-w-ai/super-token-saver/releases/download/v3.11.0/super-token-saver-antigravity.zip",
-        "sha256": "472003e3e2c5d043cf7ac17c265089833ef4758f1eb8cdcf9c106b1306f1437a"
+        "url": "https://github.com/ww-w-ai/super-token-saver/releases/download/v3.11.1/super-token-saver-antigravity.zip",
+        "sha256": "3713bddc0be8ccc0140e76c7d59d2a9a882676edb2037783d2fb666b9b38ad62"
       }
     },
     {
